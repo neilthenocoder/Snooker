@@ -525,6 +525,39 @@ export const demoClient = {
       persist(); emit("players", [row]);
       return { data: null, error: null };
     }
+    if (name === "draw_frames" || name === "clear_frame_draw") {
+      // Mirrors draw_frames() and clear_frame_draw() in supabase/schema.sql (round 122).
+      const t = state.tables, who = me(), fx = t.fixtures.find((f) => f.id === args.fid);
+      const officer = !!who && (who.role === "admin" || ((t.role_permissions ?? []).find((r) => r.role === who.role)?.areas ?? (who.role === "league_admin" ? ["matchnights"] : [])).includes("matchnights"));
+      const draws = (t.frame_draws ??= []);
+      if (!fx) return { data: null, error: { message: "That match is not on the website" } };
+      if (name === "clear_frame_draw") {
+        if (!officer) return { data: null, error: { message: "Only a league officer can clear the draw" } };
+        t.frame_draws = draws.filter((d) => d.fixture_id !== fx.id);
+        t.frames = t.frames.filter((f) => f.fixture_id !== fx.id || f.home_points != null || f.away_points != null);
+        persist(); emit("frame_draws", []); emit("frames", []);
+        return { data: null, error: null };
+      }
+      const captain = who && [fx.home_team_id, fx.away_team_id].includes(who.team_id) && (["captain", "vice_captain"].includes(who.role) || ["captain", "vice_captain"].includes(who.team_role));
+      if (!officer && !captain) return { data: null, error: { message: "Only the captains and vice captains of these two teams can make the draw" } };
+      if (!["scheduled", "in_progress"].includes(fx.status)) return { data: null, error: { message: "This match has already been played" } };
+      if (draws.some((d) => d.fixture_id === fx.id)) return { data: null, error: { message: "The draw for this match has already been made" } };
+      if (t.frames.some((f) => f.fixture_id === fx.id && (f.home_points != null || f.away_points != null))) return { data: null, error: { message: "Frames have already been scored, so the draw can no longer be made" } };
+      const tidy = (list) => (Array.isArray(list) ? list : []).map((x) => ({ player_id: x?.player_id ?? null, ext: !!x?.ext }));
+      const home = tidy(args.p_home), away = tidy(args.p_away);
+      if (!home.length || home.length > 10 || home.length !== away.length) return { data: null, error: { message: "Both teams need the same number of players" } };
+      const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+      // Someone in twice plays their first frame as themselves, their second as Ext (as the database does).
+      const extLast = (list) => { const seen = new Set(); return list.map((x) => { const ext = seen.has(x.player_id); seen.add(x.player_id); return { player_id: x.player_id, ext }; }); };
+      const row = { fixture_id: fx.id, home: extLast(shuffle(home)), away: extLast(shuffle(away)), drawn_by: who?.full_name || who?.email || null, drawn_at: new Date().toISOString() };
+      draws.push(row);
+      t.frames = t.frames.filter((f) => f.fixture_id !== fx.id);
+      row.home.forEach((h, i) => t.frames.push({ id: newId(), fixture_id: fx.id, frame_no: i + 1, home_player_id: h.player_id, away_player_id: row.away[i].player_id,
+        home_ext: h.ext, away_ext: row.away[i].ext, home_points: null, away_points: null }));
+      fx.live_at = new Date().toISOString();
+      persist(); emit("frame_draws", [row], "INSERT"); emit("frames", []);
+      return { data: row, error: null };
+    }
     if (name === "set_lineup") {
       // Mirrors set_lineup(): your own team's sheet for a match that has not been submitted.
       const t = state.tables, who = t.profiles.find((p) => p.id === currentSession()?.user.id);

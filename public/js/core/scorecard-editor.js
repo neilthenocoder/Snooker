@@ -147,9 +147,11 @@ export function scorecardEditor(opts) {
     const list = (items) => html`${items.map((o) => opt(o, false))}${allowExt ? items.filter((o) => !o.noExt).map((o) => opt(o, true)) : ""}`;
     return html`<option value="">– player –</option>${[...groups].map(([g, items]) => (g ? html`<optgroup label="${g}">${list(items)}</optgroup>` : list(items)))}`;
   };
-  const picker = (f, i, side, j) => html`<select data-i="${i}" data-side="${side}" data-j="${j}" data-k="player" aria-label="${sides[side].name} player, frame ${f.frame_no}">${playerOptions(i, side, j)}</select>`;
+  // Round 122: frames whose players were drawn on the night (opts.lockedFrames) can't have them changed here.
+  const locked = (i) => i < (opts.lockedFrames ?? 0);
+  const picker = (f, i, side, j) => html`<select data-i="${i}" data-side="${side}" data-j="${j}" data-k="player" aria-label="${sides[side].name} player, frame ${f.frame_no}" ${locked(i) ? html`disabled title="Drawn on the night"` : ""}>${playerOptions(i, side, j)}</select>`;
   const frameButtons = () => html`<div class="btn-row sc-frame-btns"><button type="button" class="btn small ghost" data-add-frame>+ Add frame</button>
-    ${frames.length > 1 ? html`<button type="button" class="btn small ghost" data-remove-frame>Remove last frame</button>` : ""}</div>`;
+    ${frames.length > 1 && !locked(frames.length - 1) ? html`<button type="button" class="btn small ghost" data-remove-frame>Remove last frame</button>` : ""}</div>`;
   const addPlayerButton = () => (opts.addPlayer ? html`<button type="button" class="btn small ghost" data-add-player>${opts.addPlayer.label}</button>` : "");
   const help = () => html`<details class="sc-help"><summary>Help: breaks${allowExt ? ", Ext players" : ""}${hcap ? ", handicap starts" : ""}${opts.ballByBall ? ", ball by ball" : ""}</summary>
     ${opts.ballByBall ? html`<p><b>Ball by ball:</b> pick the players, then press a ball each time one is potted, “End of break” on a miss, and “End the frame” when it's over. Everyone watching the website sees the score move, and the frame's score and breaks of ${RULES.breakMinimum} or more are put on the card for you. You can mix it with the other two views: score one frame ball by ball and type the next.</p>` : ""}

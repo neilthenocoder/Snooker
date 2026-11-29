@@ -1,11 +1,13 @@
-import { html, mount, $, toast } from "../core/dom.js";
+import { html, mount, $, toast, fmtTime, confirmBox } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
-import { loadFixture, saveScorecard, setFixtureStatus, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor } from "../core/api.js";
+import { loadFixture, saveScorecard, setFixtureStatus, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor, frameDraw, drawFrames, clearFrameDraw, subscribe } from "../core/api.js";
+import { drawSetup, playDraw, drawIcon } from "../core/frame-draw.js";
+import { RULES } from "../core/rules.js";
 import { extCounts, isShieldMatch, draftCounts, DRAFT_PER_SEASON } from "../core/rules.js";
 import { canEditFixture, isAdmin, canLiveScore } from "../core/auth.js";
 import { uploadImage } from "../core/upload.js";
 import { scorecardEditor, breaksText } from "../core/scorecard-editor.js";
-import { breadcrumb, statusBadge, urls } from "../core/components.js";
+import { breadcrumb, statusBadge, urls, blankAvatar } from "../core/components.js";
 import { setTitle, navigate } from "../core/router.js";
 import notFound from "./not-found.js";
 
@@ -84,7 +86,7 @@ export default async function scorecard(view, { params, user }) {
   // Team sheets picked ahead of the night (My area → Manage team): the names go into any place on the card
   // that is still empty. Nothing is saved until the card is — and they can be changed here as usual.
   const cardFrames = bundle.frames.filter((f) => !f.legacy).map(toEditor);
-  const sheets = ["scheduled", "in_progress"].includes(fx.status) ? await lineupsFor(fx.id) : [];
+  const [sheets, draw] = await Promise.all([["scheduled", "in_progress"].includes(fx.status) ? lineupsFor(fx.id) : [], frameDraw(fx.id)]);
   const filled = [];
   for (const [side, teamId] of [["a", fx.home_team_id], ["b", fx.away_team_id]]) {
     const picks = (sheets.find((l) => l.team_id === teamId)?.picks ?? []).filter((x) => !x?.player_id || sides[side].options.some((o) => o.id === x.player_id));
@@ -96,12 +98,15 @@ export default async function scorecard(view, { params, user }) {
     filled.push(sides[side].name);
   }
   const myTeam = admin ? null : user.profile.team_id;
+  const scored = bundle.frames.some((f) => f.home_points != null || f.away_points != null);
+  const canDraw = !draw && !scored && ["scheduled", "in_progress"].includes(fx.status);
   const back = admin ? "/admin/results" : "/my/fixtures";
   const CHECK = "Please be certain the scores are correct and in the right columns.";
 
   mount(view, html`<div class="wrap">
     ${breadcrumb([["Home", "/"], [admin ? "Admin" : "My Team", back], ["Scorecard"]])}
     <p class="sc-intro">Status: <span data-status>${statusBadge(fx.status)}</span> · Each frame you save shows on the live pages straight away.</p>
+    <div data-draw-setup></div>
     <div data-editor></div>
     <input type="file" accept="image/*" capture="environment" hidden data-photo>
   </div>`);
@@ -115,6 +120,8 @@ export default async function scorecard(view, { params, user }) {
     photo: { required: true, url: () => fx.scorecard_url, pick: () => pickPhoto() },
     addPlayer: myTeam || admin ? { label: `+ Add a new player to ${admin ? "a team" : ctx.team.get(myTeam)?.name}`, run: () => addPlayer() } : null,
     frames: cardFrames,
+    // Round 122: frames whose players were drawn on the night are fixed (a league officer can still change them).
+    lockedFrames: draw && !admin ? draw.home.length : 0,
     // The third view: each frame scored ball by ball. A frame gets its own scoreboard row (tied to this match),
     // which is what visitors watch; the score and breaks come back onto this card when the frame ends.
     // Only for those given "Live scoring" under Admin → Roles & permissions (captains and vice captains: not unless ticked).
@@ -135,7 +142,9 @@ export default async function scorecard(view, { params, user }) {
       liveText: admin ? (row) => urls.scoreboard(row) : null,
     },
     notice: html`${shield.isShield ? html`<div class="sc-shield">🛡 ${league.shield_name || "Shield"} match — <b>${holder?.name}</b> ${holder ? "hold the shield and are defending it tonight." : ""}</div>` : ""}
-      ${filled.length ? html`<div class="sc-sheet">✓ ${filled.join(" and ")}: the players picked under <b>Manage team</b> are already on the card. Change any of them under Players.</div>` : ""}`,
+      ${draw ? html`<div class="sc-sheet fd-drawn">${drawIcon}<span><b>Drawn on the night</b>${draw.drawn_by ? ` by ${draw.drawn_by}` : ""}, ${fmtTime(draw.drawn_at)}. ${admin ? "You can still change the players as a league officer." : "The players for each frame are fixed."}</span>
+          <span class="fd-drawn__btns"><button type="button" class="btn small ghost" data-draw-replay>Watch the draw again</button>${admin && !scored ? html`<button type="button" class="btn small ghost" data-draw-clear>Clear the draw</button>` : ""}</span></div>`
+        : filled.length ? html`<div class="sc-sheet">✓ ${filled.join(" and ")}: the players picked under <b>Manage team</b> are already on the card. Change any of them under Players.</div>` : ""}`,
     actions: [
       { key: "progress", label: "Save progress", done: "Progress saved", saves: true },
       { key: "submit", label: "Submit results", cls: "green", final: true, needsPhoto: true, done: "Result submitted",
@@ -161,6 +170,41 @@ export default async function scorecard(view, { params, user }) {
       if (["approve", "postponed"].includes(action)) navigate(location.pathname, { replace: true });
     },
   });
+
+  // ── Round 122: the match-night draw ──
+  const face = (id) => { const p = ctx.player.get(id); return { name: p?.full_name ?? "A player", avatar: p?.avatar_url || blankAvatar(p) }; };
+  const pickable = (teamId, side) => ({
+    squad: ctx.playersOf(teamId).filter((p) => !["not_playing", "deceased"].includes(p.status)).map((p) => ({ id: p.id, ...face(p.id) })),
+    others: drafted(teamId).map((o) => ({ id: o.id, name: o.name, avatar: face(o.id).avatar, group: o.group })),
+  });
+  const drawSides = { a: { name: home?.name, team: home }, b: { name: away?.name, team: away } };
+  let drawing = false;
+  const showDraw = (d) => playDraw({ draw: d, sides: drawSides, person: face });
+  const reload = () => navigate(location.pathname, { replace: true });
+  if (canDraw) {
+    const preset = {};
+    for (const [side, teamId] of [["a", fx.home_team_id], ["b", fx.away_team_id]]) preset[side] = sheets.find((l) => l.team_id === teamId)?.picks ?? [];
+    drawSetup($("[data-draw-setup]", view), {
+      count: RULES.framesPerMatch, preset,
+      sides: { a: { ...drawSides.a, ...pickable(fx.home_team_id, "home") }, b: { ...drawSides.b, ...pickable(fx.away_team_id, "away") } },
+      async onDraw(a, b) { drawing = true; try { const d = await drawFrames(fx.id, a, b); await showDraw(d); reload(); } finally { drawing = false; } },
+    });
+  }
+  // (on the editor's own box: #view is the same element on every page, so nothing is left listening on it)
+  $("[data-editor]", view).addEventListener("click", async (e) => {
+    if (e.target.closest("[data-draw-replay]")) return showDraw(draw);
+    if (e.target.closest("[data-draw-clear]")) {
+      if (!(await confirmBox("The players drawn tonight come off the card, and the captains can make the draw again.", { title: "Clear the draw?", ok: "Clear it" }))) return;
+      try { await clearFrameDraw(fx.id); toast("The draw has been cleared"); reload(); } catch (err) { toast(err.message, "error"); }
+    }
+  });
+  // The other captain's phone: the draw plays here the moment it is made there.
+  const stopWatch = canDraw ? subscribe(["frame_draws"], async () => {
+    if (drawing) return;
+    const d = await frameDraw(fx.id);
+    if (!d) return;
+    stopWatch?.(); await showDraw(d); reload();
+  }) : null;
 
   // Photo of the paper card (opens the camera on phones). The scorecard on
   // screen is left alone while it uploads, so nothing typed is lost.
@@ -200,5 +244,5 @@ export default async function scorecard(view, { params, user }) {
     } catch (err) { toast(err.message, "error"); }
   }
 
-  return editor.destroy;
+  return () => { stopWatch?.(); editor.destroy(); };
 }

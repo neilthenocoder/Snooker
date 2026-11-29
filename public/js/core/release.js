@@ -4,8 +4,9 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.100.0";
+export const SITE_VERSION = "1.101.0";
 export const CHANGES = [
+  "Round 122 — the match-night draw: on the scorecard, a captain or vice captain of either team ticks tonight's five players for both sides and presses Draw. The name cards shuffle on screen and are dealt frame by frame, and the players go straight onto the card. The shuffle is done by the database, not the phone; there is one draw per match, the drawn players can't be changed by captains, and the other captain's phone shows the draw as it happens. A league officer can clear a draw (Clear the draw on the scorecard). Run supabase/fixes/round122-match-night-draw.sql once",
   "Round 121b — nothing moves when the pointer is over it: no more cards or buttons lifting on hover (a card could slide out from under the pointer and flicker), and the scroll-down arrow no longer jumps or turns yellow; it sits in the middle of the screen, level with the match strip's arrows",
   "Round 121 — results look the same everywhere: every score is a black box with white figures (a white box on the dark scorecard header), the winner's name in bold; no more green and red score boxes (results, the competition draws, team and player form, match pages, the side columns)",
   "Won, Lost and Drawn are one soft pill everywhere, and the W and L form squares use the same soft green and red, so nothing shouts",

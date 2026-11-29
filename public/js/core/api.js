@@ -289,6 +289,21 @@ export async function claimPlayer(playerId, teamId) {
  */
 export const lineupsFor = (fixtureId) => run(db.from("lineups").select("*").eq("fixture_id", fixtureId)).catch(() => []);
 export const teamLineups = (teamId) => run(db.from("lineups").select("*").eq("team_id", teamId)).catch(() => []);
+
+// Round 122: the match-night draw (who plays who). The shuffle happens in the database: draw_frames() in schema.sql.
+/** The draw for a match, or null if it hasn't been made. */
+export const frameDraw = (fixtureId) => run(db.from("frame_draws").select("*").eq("fixture_id", fixtureId)).then((rows) => rows[0] ?? null).catch(() => null);
+/** Make the draw: home and away are [{ player_id, ext }] (tonight's players, in any order). Returns the draw. */
+export async function drawFrames(fixtureId, home, away) {
+  const d = await run(db.rpc("draw_frames", { fid: fixtureId, p_home: home, p_away: away }));
+  invalidate();
+  return d;
+}
+/** League officers only: take the draw away (frames not yet scored are emptied). */
+export async function clearFrameDraw(fixtureId) {
+  await run(db.rpc("clear_frame_draw", { fid: fixtureId }));
+  invalidate();
+}
 /** Save (or, with no picks, clear) your own team's sheet for a match. The database checks it is your team and your players. */
 export async function setLineup(fixtureId, picks) {
   await run(db.rpc("set_lineup", { fid: fixtureId, p_picks: picks }));
