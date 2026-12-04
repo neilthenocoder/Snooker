@@ -691,6 +691,14 @@ Typical use (a round drawn before the round before has finished): set the round'
 - **Home page banner** fades between stories (`.sb-fade` in `sb.css`); **Top stories** is the list beside one large story again.
 - **Scorecard, Finish step**: W / L pills beside each name (`core/scorecard-editor.js`).
 
+## 3zj. Round 123: Inter again, 16px text
+
+- Rich: "Can we try Inter again" with 16px text set like verris.framer.website — `font-size: 16px; font-weight: 500; letter-spacing: -0.02em; line-height: 140%;` and 20px between paragraphs.
+- All of it is the last block of `public/css/sb.css`. It holds Inter for the whole site (a font chosen under Admin → Branding → Fonts no longer replaces it; delete the `--font-sans` line in that block to let the setting work again).
+- Normal text and articles are 16px as standard (`TEXT_SIZES` in `public/js/core/branding.js`); an older 14 or 15px saved under Admin → Branding → Text sizes is ignored, so the new size shows straight away.
+- Headings are in **Inter Display**: `public/index.html` loads the variable Inter (`opsz,wght@14..32,400..800`), and the round 123 block sets `font-variation-settings: "opsz" 32` on headings and `"opsz" 14` (the text cut) on everything else. To add a heading style, put its class in that list.
+- To go back to the 14px look: delete the round 123 block in `sb.css` and put 14 back in `TEXT_SIZES`.
+
 ## 4. Scoring rules (all in `public/js/core/rules.js`)
 
 | Rule | Current setting |
@@ -808,7 +816,7 @@ For example, to add a "phone" field to venues, add one line to `RESOURCES.venues
 | Change a menu button's colour (and its section's headers) | Admin → Branding → Menu and section colours. Tick "Use my own colour" and pick; untick to go back to the standard one |
 | Stop sections using their menu colour for headers | Admin → Branding → untick "Colour-code each section" (headers go back to the main colour) |
 | Change the background colour of the whole site | Admin → Branding → Other colours → **Page background** (the main colour is there too) |
-| Change the fonts | Admin → Branding → Fonts (standard: Space Grotesk everywhere — headings, text, buttons. Running this round's `schema.sql` put both back to the standard once; Questrial is still in the Body text list) |
+| Change the fonts | Round 123: Inter is held for the whole site by the last block of `public/css/sb.css` (see 3zj). Otherwise Admin → Branding → Fonts (standard: Inter everywhere — headings, text, buttons. Running this round's `schema.sql` put both back to the standard once; Questrial is still in the Body text list) |
 | Send everyone a notification (breaking news, an important update, an offer) | Admin → Website → Notifications. Or tick “Breaking news” on a news article |
 | Change how long the pop-ups stay on screen | `SHOW_MS` (match news, 9 seconds) and `NOTICE_MS` (the league's notices, 20) at the top of `popup()` in `public/js/core/notify.js` |
 | Add a picture of a league's shield | Admin → Leagues → Edit → Weekly shield → Picture of the shield |

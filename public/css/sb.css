@@ -3090,3 +3090,23 @@ html:not(#x) body:not(#sb):not(#y) .fd-end .btn { height: 50px; padding: 0 28px;
   .fd-stage, .fd-row, .fd-card, .fd-card__in, .fd-end, .fd-deck__card { transition: none !important; animation: none !important; }
 }
 @media (max-width: 640px) { html:not(#x) body:not(#sb):not(#y) .fd-go__btn { width: 100%; justify-content: center; } }
+
+/* ── Round 123 (Rich: "Can we try Inter again" — 16px text like verris.framer.website) ──────────────
+   Inter is held for the whole site (a font picked under Admin → Branding no longer replaces it — delete the
+   --font-sans line below to let that setting work again). Normal text: 16px, weight 500, -0.02em, line height 140%,
+   20px between paragraphs. Parts with their own size (tables, buttons, labels) keep it, in Inter.
+   To go back to the old 14px look, delete this block (and put 14 back in TEXT_SIZES in js/core/branding.js). */
+:root:root, :root:root[data-theme] { --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif !important; }
+:root:not(#x) { --fs-body: 16px; --fs-prose: 16px; }
+html:not(#x) body:not(#sb) { font-size: var(--fs-body, 16px) !important; font-weight: 500; letter-spacing: -0.02em; line-height: 1.4; }
+html:not(#x) body:not(#sb) :is(.art-body, .prose) { font-size: var(--fs-prose, 16px) !important; font-weight: 500; letter-spacing: -0.02em; line-height: 1.4; }
+html:not(#x) body:not(#sb) :is(.art-body, .prose) :is(p, li) { font-size: inherit; font-weight: inherit; letter-spacing: inherit; line-height: inherit; }
+html:not(#x) body:not(#sb) :is(.art-body, .prose) p { margin: 0 0 20px; }
+html:not(#x) body:not(#sb) :is(.art-body, .prose) p:last-child { margin-bottom: 0; }
+html:not(#x) body:not(#sb) :is(.art-body, .prose) :is(ul, ol) { margin: 0 0 20px; }
+html:not(#x) body:not(#sb) .art-body .lead { font-size: 18px !important; line-height: 1.4; font-weight: 600; }
+@media (max-width: 640px) { html:not(#x) body:not(#sb) .art-body { font-size: var(--fs-prose, 16px) !important; } }
+/* Round 123 (Neil): headings in Inter Display — the display cut of Inter's optical-size axis ("opsz" 32), loaded with
+   the variable Inter in index.html. Normal text stays on the text cut ("opsz" 14), as Framer's Inter. */
+html:not(#x) body:not(#sb) { font-optical-sizing: none; font-variation-settings: "opsz" 14; }
+html:not(#x) body:not(#sb) :is(h1, h2, h3, h4, h5, h6, .panel-head, .hb-head, .league-group-h, .sb-section-head, .sb-card-head, .ms-card-head, .bz-league-head, .drawer-head, .adm-head, .sb-brand, .sb-hero__title, .sb-spotlight__title, .sb-fh__title, .sb-storycard__title, .sb-promo4__title, .sb-promo__title, .sb-story__title, .sb-news__title, .sb-hs__title, .sc-title) { font-variation-settings: "opsz" 32; }
