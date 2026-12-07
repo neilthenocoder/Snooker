@@ -699,6 +699,12 @@ Typical use (a round drawn before the round before has finished): set the round'
 - Headings are in **Inter Display**: `public/index.html` loads the variable Inter (`opsz,wght@14..32,400..800`), and the round 123 block sets `font-variation-settings: "opsz" 32` on headings and `"opsz" 14` (the text cut) on everything else. To add a heading style, put its class in that list.
 - To go back to the 14px look: delete the round 123 block in `sb.css` and put 14 back in `TEXT_SIZES`.
 
+## 3zk. Round 124: the Shoot Out, and "Winner of …" places
+
+- **Run once:** `supabase/fixes/round124-shootout-2026.sql`. The 2026-27 Shoot Out had been drawn as a 32-place bracket with 12 empty places (drawn before all 20 players were entered), so the Last 16 only had room for 5 matches. The file sets it out as played: Pre-qualifier (4) → Round 1 / Last 16 (8) → Quarter-finals → Semi-finals → Final, with the results dated 16 September 2026.
+- **Draws & results:** a side set to "Winner of …" keeps showing that choice in its box once the match is decided, which looked as if the winner hadn't gone through (Rich, Team Handicap: St Neot v Mevagissey C). A green "✓ St Neot through" now shows under the box (`pickSide` in `admin/draws.js`, `.dm-through-ok` in `sb.css`).
+- To avoid the Shoot Out problem: enter everyone first, check "How the draw will look", then make the draw.
+
 ## 4. Scoring rules (all in `public/js/core/rules.js`)
 
 | Rule | Current setting |

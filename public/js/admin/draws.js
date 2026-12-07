@@ -193,7 +193,9 @@ export async function draws(el, { user, step = 0 } = {}) {
             <option value="bye" ${cur === "bye" ? "selected" : ""}>Bye</option>
             ${sources.length ? html`<optgroup label="Winner of a match">${sources.map((x) => html`<option value="w:${x.row.id}" ${cur === `w:${x.row.id}` ? "selected" : ""}>${sourceLabel(x)}</option>`)}</optgroup>` : ""}
             <optgroup label="${m.round > 1 ? "Team / player" : "Entrants"}">${entries.map((e) => html`<option value="${e.id}" ${cur === e.id ? "selected" : ""}>${e.name}</option>`)}</optgroup></select>
-            ${m.round > 1 && !m.row[key] && !m.row[`bye_${side}`] ? html`<small class="muted">${isEntry(m[side]) ? b.entryById.get(m[side]).name : placeLabel(b, m, side) ?? "to be decided"}</small>` : ""}`;
+            ${m.round > 1 && !m.row[key] && !m.row[`bye_${side}`] ? html`<small class="muted">${isEntry(m[side]) ? b.entryById.get(m[side]).name : placeLabel(b, m, side) ?? "to be decided"}</small>`
+              // Round 124 (Rich: "it won't go through to quarters"): a "Winner of …" place that has been decided says who came through.
+              : m.row[`from_${side}`] && isEntry(m[side]) ? html`<small class="dm-through-ok">✓ ${b.entryById.get(m[side]).name} through</small>` : ""}`;
         };
         const ready = isEntry(m.a) && isEntry(m.b);
         const label = `${roundName(m.round, b.totalRounds, b)}: ${isEntry(m.a) ? b.entryById.get(m.a).name : "?"} v ${isEntry(m.b) ? b.entryById.get(m.b).name : m.isBye ? "bye" : "?"}`;

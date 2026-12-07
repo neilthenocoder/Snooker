@@ -3110,3 +3110,7 @@ html:not(#x) body:not(#sb) .art-body .lead { font-size: 18px !important; line-he
    the variable Inter in index.html. Normal text stays on the text cut ("opsz" 14), as Framer's Inter. */
 html:not(#x) body:not(#sb) { font-optical-sizing: none; font-variation-settings: "opsz" 14; }
 html:not(#x) body:not(#sb) :is(h1, h2, h3, h4, h5, h6, .panel-head, .hb-head, .league-group-h, .sb-section-head, .sb-card-head, .ms-card-head, .bz-league-head, .drawer-head, .adm-head, .sb-brand, .sb-hero__title, .sb-spotlight__title, .sb-fh__title, .sb-storycard__title, .sb-promo4__title, .sb-promo__title, .sb-story__title, .sb-news__title, .sb-hs__title, .sc-title) { font-variation-settings: "opsz" 32; }
+
+/* Round 124 (Rich: "it won't go through to quarters"): in Draws & results, a "Winner of …" place that has been decided
+   says who came through, in green, under the box. */
+.dm-through-ok { display: block; margin-top: 4px; color: var(--live); font-size: 13px; font-weight: 700; }
