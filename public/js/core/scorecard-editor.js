@@ -45,7 +45,8 @@ function startingView() {
  *   el, subtitle, when, venue, notice (html or () => html, shown above the card),
  *   sides: { a: { name, team, options: [{ id, name, group? }] }, b: { … } },
  *   slots (1|2), allowExt, extUsed: Map(playerId → count before this match),
- *   unique: "match" (a player plays one frame — twice only as Ext) | "frame" (the same players every frame),
+ *   unique: "match" (a player plays one frame — twice only as Ext) | "frame" (the same players every frame)
+ *           | "pairs" (round 125, Team Pairs: each team's two pairs play two frames each — a player is in at most two frames),
  *   handicap: (playerId) → number    — give this for handicap competitions: starts are worked out and checked,
  *   handicapMode: "difference" (the higher handicap starts on the difference) | "pairs" (doubles: each pair's handicaps are added
  *                 together and the higher pair starts on the difference between the totals) | "each" (old doubles rule),
@@ -65,6 +66,7 @@ export function scorecardEditor(opts) {
   const { el, sides, slots = 1, allowExt = false, extUsed = new Map(), playerName, unique = "match" } = opts;
   const person = opts.person ?? ((id) => ({ name: playerName(id), avatar_url: "", club: "" }));
   const samePlayers = unique === "frame";           // singles & doubles: one line-up for the whole match
+  const teamPairs = unique === "pairs";             // round 125 (Rich): Team Pairs — a line-up for each frame, each pair plays twice
   const hcap = opts.handicap ? (id) => Number(opts.handicap(id)) || 0 : null;
   const eachStart = opts.handicapMode === "each";
   const pairStart = opts.handicapMode === "pairs";   // round 72 (Rich): doubles — the pairs' totals, then the difference
@@ -126,6 +128,10 @@ export function scorecardEditor(opts) {
     for (const sd of ["a", "b"]) for (let k = 0; k < here[sd].length; k++)
       if (!(sd === side && k === j) && here[sd][k].player_id === id) return "already in this frame";
     if (samePlayers) return "";
+    if (teamPairs) {
+      const inFrames = frames.filter((f, n) => n !== i && slotsOf(f).some((s) => s.player_id === id));
+      return inFrames.length >= 2 ? `already playing frames ${inFrames.map((f) => f.frame_no).join(" and ")}` : "";
+    }
     for (let n = 0; n < frames.length; n++) {
       if (n === i) continue;
       if (slotsOf(frames[n]).some((s) => s.player_id === id && !!s.ext === !!ext)) return `already playing in frame ${frames[n].frame_no}`;
@@ -407,6 +413,12 @@ export function scorecardEditor(opts) {
       Object.assign(f[sd][Number(j)], { player_id: id || null, ext: ext === "ext" });
       // Singles and doubles: the same line-up plays every frame.
       if (samePlayers) for (const other of frames) Object.assign(other[sd][Number(j)], { player_id: id || null, ext: false });
+      // Team Pairs (round 125): frames 1 and 2 set the pairs; frames 3 and 4 are the same pairs crossed over
+      // (frame 3: home pair 1 v away pair 2, frame 4: home pair 2 v away pair 1). Filled in only where still empty.
+      if (teamPairs && id && Number(i) < 2) {
+        const target = frames[sd === "a" ? 2 + Number(i) : 3 - Number(i)];
+        if (target && !target[sd][Number(j)].player_id) target[sd][Number(j)].player_id = id;
+      }
       return drawBody();   // the other lists need to grey this player out
     }
     if (k === "breaks") f[sd][Number(j)].breaks = e.target.value;
@@ -479,7 +491,7 @@ export function scorecardEditor(opts) {
         for (const s of slotsOf(f)) if (s.ext && s.player_id) extNow.set(s.player_id, (extNow.get(s.player_id) ?? 0) + 1);
         return;
       }
-      if (!scored && samePlayers) return;   // spare frame rows in a "best of" match aren't an error
+      if (!scored && (samePlayers || teamPairs)) return;   // spare frame rows in a "best of" match aren't an error
       if (slotsOf(f).some((s) => !s.player_id)) errors.push(`Frame ${f.frame_no}: choose all the players.`);
       if (f.a_points == null || f.b_points == null) errors.push(`Frame ${f.frame_no}: enter both scores.`);
       else if (f.a_points === f.b_points) errors.push(`Frame ${f.frame_no}: a frame can't be tied.`);
@@ -518,7 +530,8 @@ export function scorecardEditor(opts) {
       // Only frames with something entered are saved, renumbered 1, 2, 3…
       // (When the line-up is the same every frame, an unplayed spare frame isn't saved.)
       const entered = (f) => f.a_points != null || f.b_points != null || slotsOf(f).some((s) => s.breaks);
-      let kept = frames.filter((f) => (samePlayers ? entered(f) : entered(f) || slotsOf(f).some((s) => s.player_id)));
+      // Team Pairs: line-ups for frames not played yet are kept while the match is going on, dropped when it is finished.
+      let kept = frames.filter((f) => (samePlayers || (teamPairs && action.final) ? entered(f) : entered(f) || slotsOf(f).some((s) => s.player_id)));
       if (samePlayers && !kept.length && slotsOf(frames[0]).some((s) => s.player_id)) kept = [frames[0]];   // remember the line-up
       kept = kept.map((f, idx) => ({ ...f, frame_no: idx + 1 }));
       const breaks = kept.flatMap((f) => ["a", "b"].flatMap((sd) => f[sd].flatMap((s) =>
