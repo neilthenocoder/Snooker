@@ -705,6 +705,12 @@ Typical use (a round drawn before the round before has finished): set the round'
 - **Draws & results:** a side set to "Winner of …" keeps showing that choice in its box once the match is decided, which looked as if the winner hadn't gone through (Rich, Team Handicap: St Neot v Mevagissey C). A green "✓ St Neot through" now shows under the box (`pickSide` in `admin/draws.js`, `.dm-through-ok` in `sb.css`).
 - To avoid the Shoot Out problem: enter everyone first, check "How the draw will look", then make the draw.
 
+## 3zl. Round 125: the Team Pairs scorecard
+
+- Team Pairs is a Doubles competition whose entrants are teams (no player or partner on the entry). Its scorecard (`pages/cup-scorecard.js`) now uses `unique: "pairs"` in `core/scorecard-editor.js`: a line-up for each frame, a player in at most two frames, four frames to start with, and frames 3 and 4 filled in from frames 1 and 2 with the pairs crossed over (only where still empty). Ordinary Doubles (a named pair) still keeps one pair for every frame.
+- Before this, the doubles rule "the same pair every frame" copied any player picked into every frame (Rich: "defaulting to all the same players").
+- `supabase/fixes/round124-bill-toms-last-32.sql`: Bill Toms' Last 32 as Rich drew it on paper (run once).
+
 ## 4. Scoring rules (all in `public/js/core/rules.js`)
 
 | Rule | Current setting |
