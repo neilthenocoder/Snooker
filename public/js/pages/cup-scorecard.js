@@ -28,6 +28,9 @@ export default async function cupScorecard(view, { params, user }) {
   const { c } = info;
   setTitle(`Scorecard: ${info.a.name} vs ${info.b.name}`);
   const doubles = c.kind === "Doubles";
+  // Round 125 (Rich): Team Pairs is a doubles competition between teams — each team puts out two pairs, and each pair
+  // plays two frames (a new line-up each frame), not one pair for the whole match.
+  const teamPairs = doubles && !info.a.player_id && !info.b.player_id && !!(info.a.team_id || info.b.team_id);
   const slots = doubles ? 2 : 1;
   const team = (id) => teams.find((t) => t.id === id);
   const playerTeam = (e) => team(e.team_id) ?? team(players.find((p) => p.id === e.player_id)?.team_id);
@@ -47,7 +50,7 @@ export default async function cupScorecard(view, { params, user }) {
   };
   // Singles: the entrant plays every frame, so fill them in.
   // Doubles (round 56): both players of each pair are filled in — each player's breaks go in their own box.
-  const preset = ["Singles", "Doubles"].includes(c.kind) ? { a: [info.a.player_id, info.a.partner_id ?? null].slice(0, slots), b: [info.b.player_id, info.b.partner_id ?? null].slice(0, slots) } : {};
+  const preset = ["Singles", "Doubles"].includes(c.kind) && !teamPairs ? { a: [info.a.player_id, info.a.partner_id ?? null].slice(0, slots), b: [info.b.player_id, info.b.partner_id ?? null].slice(0, slots) } : {};
 
   const toEditor = (f) => ({
     frame_no: f.frame_no, a_points: f.a_points, b_points: f.b_points,
@@ -117,9 +120,9 @@ export default async function cupScorecard(view, { params, user }) {
     el: $("[data-editor]", view),
     subtitle: `${c.name} · ${roundName(match.round, info.bracket.totalRounds, info.bracket)}`, when: match.starts_at, venue: venues.find((v) => v.id === match.venue_id)?.name,
     sides: { a: { name: info.a.name, team: playerTeam(info.a), options: options(info.a) }, b: { name: info.b.name, team: playerTeam(info.b), options: options(info.b) } },
-    slots, preset, minFrames: Math.max(1, Math.ceil((c.best_of || 5) / 2)),
+    slots, preset, minFrames: teamPairs ? 4 : Math.max(1, Math.ceil((c.best_of || 5) / 2)),
     // Team cups: each player plays one frame. Singles and doubles: the same players all match.
-    unique: c.kind === "Team" ? "match" : "frame",
+    unique: c.kind === "Team" ? "match" : teamPairs ? "pairs" : "frame",
     // Handicap competitions: show each player's handicap and work out the start.
     handicap: c.handicap ? (id) => players.find((p) => p.id === id)?.handicap ?? 0 : null,
     // Doubles (round 72): the pairs' handicaps are added up and the higher pair starts on the difference. A running total decides a match level on frames.
