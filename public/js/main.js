@@ -327,7 +327,7 @@ async function drawHeader() {
             ${acctItems(user)}
             <button type="button" class="acct-item acct-out" data-logout><span class="acct-ico">${logoutIcon}</span><span><b>Log out</b></span></button>
           </div></div>`
-          : noLogin ? "" : html`<button type="button" class="sb-btn sb-btn--primary sb-loginbtn" data-account-open aria-label="Log in"><svg class="sb-icon sb-loginbtn__ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.8 20c.9-3.6 3.8-5.6 7.2-5.6s6.3 2 7.2 5.6"/></svg><span class="sb-loginbtn__word">Log in</span></button>`}
+          : noLogin ? "" : html`<button type="button" class="sb-btn sb-btn--primary sb-loginbtn" data-account-open aria-label="Log in"><svg class="sb-icon sb-loginbtn__ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14"/><path d="m10 16.5 4.5-4.5L10 7.5"/><path d="M14.5 12H4"/></svg><span class="sb-loginbtn__word">Log in</span></button>`}
         <button type="button" class="sb-icon-btn sb-bell" data-bell data-bell-btn aria-label="Notifications" title="Notifications">${bell}</button>
         <button type="button" class="sb-icon-btn sb-hide-phone" data-search-open aria-label="Search" title="Search"><svg class="sb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-3.5-3.5"/></svg></button>
       </div>
