@@ -1,7 +1,7 @@
 /* St Blazey Snooker — generated from the design system's tokens.json. Light is the default theme. */
 :root:root, :root:root[data-theme="light"] {
   color-scheme: light;
-  --bg: var(--brand-bg, #F9F9F9);
+  --bg: var(--brand-bg, #FBFAEF);   /* Rich (round 126): the cream page background again */
   --surface: #FFFFFF;
   --soft: #F4F2F5;
   --ink: #15201B;

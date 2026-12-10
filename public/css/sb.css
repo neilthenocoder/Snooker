@@ -2594,7 +2594,7 @@ html:not(#x) body:not(#sb) .squad-box-x { top: 8px !important; right: 8px !impor
 .abnav { display: none; }
 @media (max-width: 900px) {
   body[data-page="admin"] .abnav { display: block; position: fixed; z-index: 60; left: 0; right: 0; bottom: 0; padding: 0 8px max(14px, calc(8px + env(safe-area-inset-bottom))); pointer-events: none;
-    background: linear-gradient(0deg, var(--bg, #F9F9F9) 55%, rgba(249, 249, 249, 0)); }
+    background: linear-gradient(0deg, var(--bg, #FBFAEF) 55%, rgba(251, 250, 239, 0)); }
   .abnav__bar { pointer-events: auto; display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); height: 62px; border-radius: 22px; background: #fff; box-shadow: 0 6px 24px rgba(0, 0, 0, .14), inset 0 0 0 1px var(--line); }
   html:not(#x) body:not(#sb) .abnav__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: auto !important; padding: 0 !important; border: 0 !important; border-radius: 18px !important; background: none !important; box-shadow: none !important; color: var(--ink-muted) !important; font: 600 11px/1 var(--font-sans) !important; text-decoration: none; text-transform: none !important; letter-spacing: 0 !important; cursor: pointer; }
   .abnav__item svg { width: 23px; height: 23px; fill: currentColor; }
@@ -3114,3 +3114,96 @@ html:not(#x) body:not(#sb) :is(h1, h2, h3, h4, h5, h6, .panel-head, .hb-head, .l
 /* Round 124 (Rich: "it won't go through to quarters"): in Draws & results, a "Winner of …" place that has been decided
    says who came through, in green, under the box. */
 .dm-through-ok { display: block; margin-top: 4px; color: var(--live); font-size: 13px; font-weight: 700; }
+
+/* ── Round 126 (Rich's feedback, 9–10 Dec 2026) ───────────────────────────────────────────────────── */
+/* Pop-up close button: the X sits dead centre (the hidden "×" character was taking a row of its own and pushing it up). */
+html:not(#x) body:not(#sb) .pop-x { position: absolute; }
+html:not(#x) body:not(#sb) .pop-x::before { position: absolute; inset: 0; margin: auto; }
+
+/* Menu bar (Rich: "the nav animation from the scroll and normal variant should be more fluid"):
+   - an even ease in and out instead of a fast start and a long crawl;
+   - the glass pill's corners start at half the bar's height (not 999px), so they round off smoothly all the way
+     instead of staying fully round and snapping square at the very end;
+   - the bar itself turns white as it widens, and the full-width white behind it only fades in once the bar is
+     nearly there (and goes first on the way back), so no flat white band appears around a still-narrow pill. */
+:root:not(#x) { --bar-t: .6s; --bar-ease: cubic-bezier(.45, .05, .25, 1); }
+html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header__inner { border-radius: 40px !important; }
+@media (max-width: 900px) { html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header__inner { border-radius: 30px !important; } }
+html.sb-scrolled:not(#x) body:not(#sb) .sb-header__inner { background-color: var(--surface); }
+html.sb-scrolled:not(#x) body:not(#sb) .sb-header__inner::before { transition-delay: calc(var(--bar-t) * .55) !important; }
+html:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header__inner::before { transition-duration: calc(var(--bar-t) * .45) !important; transition-delay: 0s !important; }
+html.sb-scrolled:not(#x) body:not(#sb) .sb-header__inner::after { transition-delay: calc(var(--bar-t) * .55) !important; }
+html:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header__inner::after { transition-duration: calc(var(--bar-t) * .45) !important; transition-delay: 0s !important; }
+
+/* CueView (Rich: "can they be slightly rounded like other background boxes"): the block rounded like the site's other
+   boxes, and its red CUEVIEW label a pill like the other tags. On player pages and in news articles. */
+html:not(#x) body:not(#sb) .cueview { border-radius: var(--radius-18, 18px); overflow: hidden; }
+html:not(#x) body:not(#sb) .cueview-head span { border-radius: 999px; padding: 5px 12px; }
+
+/* Results strip names (Rich: winner and loser "not enough difference"; "drop the font size a touch" for long doubles
+   names on phones): the winner bold white, the loser regular weight in a softer grey; 14px, 13px on phones.
+   Before a match is decided both names stay the same. */
+html:not(#x) body:not(#sb) .sb-match__team { font-size: 14px; }
+html:not(#x) body:not(#sb) .sb-match:has(.is-win) .sb-match__team:not(.is-win),
+html:not(#x) body:not(#sb) .sb-match:has(.is-win):hover .sb-match__team:not(.is-win) { font-weight: 400; color: rgba(255, 255, 255, .62); }
+html:not(#x) body:not(#sb) .sb-match__team.is-win { font-weight: 800; color: #fff; }
+@media (max-width: 640px) { html:not(#x) body:not(#sb) .sb-match__team { font-size: 13px; } }
+
+/* Phones: logged in or not at a glance (Rich: "on mobile it's not obvious if you are logged in or not").
+   Logged out: a red button with a "log in" arrow. Logged in: your person icon on a solid dark circle with a green
+   "signed in" dot (white circle over the home page photo). Before, both were the same grey person icon. */
+@media (max-width: 900px) {
+  html:not(#x) body:not(#sb) .sb-header .sb-loginbtn,
+  html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header .sb-loginbtn { background: var(--brand-login, var(--red)) !important; color: var(--brand-login-ink, #fff) !important; }
+  html:not(#x) body:not(#sb) .sb-header .sb-loginbtn__ico { width: 21px; height: 21px; stroke-width: 2.2; stroke-linejoin: round; }
+  html:not(#x) body:not(#sb) .sb-header button.sb-acct { position: relative; background: var(--ink) !important; color: #fff !important; }
+  html:not(#x) body:not(#sb) .sb-header button.sb-acct .sb-acct__ava { stroke: currentColor !important; }
+  html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header button.sb-acct { background: #fff !important; color: var(--ink) !important; }
+  html:not(#x) body:not(#sb) .sb-header button.sb-acct::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--live, #1F8A4C); box-shadow: 0 0 0 2px var(--surface); }
+  html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header button.sb-acct::after { box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+}
+
+/* Draws & results (Rich: "make each round a section with a clear divide and a bigger headline … colour code them for
+   complete / in-complete"; "I'm finding the contrast hard … to determine exactly where I am").
+   Each round is its own card with a big name and a pill (complete / how many to play). Each match has a coloured bar
+   down its left side and a tag: green Complete, amber To play, red Live, orange Postponed, grey Waiting for the draw.
+   Completed matches are tinted pale green, so what is left to do stands out. Unsaved changes stay yellow. */
+:root:not(#x) { --dm-done: #1F8A4C; --dm-done-tint: #EEF7F1; --dm-todo: #E08A00; --dm-todo-tint: #FFF6E5; --dm-live: var(--red, #F1002A); --dm-post: #C2410C; --dm-wait: #9AA19D; }
+html:not(#x) body:not(#sb) .dm-round { margin: 26px 14px; border: 1px solid var(--line); border-radius: var(--radius-18, 18px); background: var(--surface); overflow: hidden;
+  box-shadow: 0 1px 2px rgba(21, 32, 27, .04); }
+html:not(#x) body:not(#sb) .dm-round + .dm-round { margin-top: 34px; }
+html:not(#x) body:not(#sb) .dm-round-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0; padding: 18px 20px; background: var(--soft); border-bottom: 1px solid var(--line); }
+html:not(#x) body:not(#sb) .dm-round-name { font-size: 24px; line-height: 1.15; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+html:not(#x) body:not(#sb) .dm-round-h small { font-size: 14px; color: var(--ink-muted); margin-left: auto; }
+.dm-round-pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 800; letter-spacing: 0; white-space: nowrap; }
+.dm-round-pill--done { background: var(--dm-done); color: #fff; }
+.dm-round-pill--part, .dm-round-pill--todo { background: var(--dm-todo-tint); color: #8A5200; box-shadow: inset 0 0 0 1px #F3D19A; }
+.dm-round-pill--empty { background: var(--surface); color: var(--ink-muted); box-shadow: inset 0 0 0 1px var(--line); }
+html:not(#x) body:not(#sb) .dm-round--done .dm-round-h { background: var(--dm-done-tint); }
+/* the matches */
+html:not(#x) body:not(#sb) .dm-table tr.dm { background: var(--surface); border-top: 1px solid var(--line); box-shadow: inset 5px 0 0 var(--dm-bar, transparent); padding-left: 22px; }
+html:not(#x) body:not(#sb) .dm-table tbody:first-child tr.dm:first-child { border-top: 0; }
+html:not(#x) body:not(#sb) .dm-table tr.dm:nth-child(even) { background: var(--surface); }
+html:not(#x) body:not(#sb) .dm-table tr.dm--done { --dm-bar: var(--dm-done); background: var(--dm-done-tint) !important; }
+html:not(#x) body:not(#sb) .dm-table tr.dm--todo { --dm-bar: var(--dm-todo); }
+html:not(#x) body:not(#sb) .dm-table tr.dm--live { --dm-bar: var(--dm-live); }
+html:not(#x) body:not(#sb) .dm-table tr.dm--postponed { --dm-bar: var(--dm-post); }
+html:not(#x) body:not(#sb) .dm-table tr.dm--waiting { --dm-bar: var(--dm-wait); }
+html:not(#x) body:not(#sb) .dm-table tr.dm-bye { background: var(--soft) !important; box-shadow: none; }
+html:not(#x) body:not(#sb) .dm-table tr.dm.dirty { background: #FFF8DB !important; box-shadow: inset 5px 0 0 var(--yellow); }
+.dm-state { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; margin-right: 4px; border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.dm-state--done { background: var(--dm-done); color: #fff; }
+.dm-state--todo { background: var(--dm-todo-tint); color: #8A5200; box-shadow: inset 0 0 0 1px #F3D19A; }
+.dm-state--live { background: var(--dm-live); color: #fff; }
+.dm-state--postponed { background: #FFEDD5; color: var(--dm-post); }
+.dm-state--waiting { background: var(--soft); color: var(--ink-muted); }
+html:not(#x) body:not(#sb) .dm-table .dm-act { align-items: center; }
+html:not(#x) body:not(#sb) .dm-table tr.dm-byes-toggle { border-top: 1px solid var(--line); background: var(--soft); }
+@media (max-width: 640px) {
+  html:not(#x) body:not(#sb) .dm-round { margin: 20px 0; }
+  html:not(#x) body:not(#sb) .dm-round-name { font-size: 21px; }
+  html:not(#x) body:not(#sb) .dm-round-h small { margin-left: 0; flex-basis: 100%; }
+}
+html:not(#x) body:not(#sb) .dm-table tr.dm td { background: transparent !important; }
+@media (max-width: 640px) { html:not(#x) body:not(#sb) .dm-table tr.dm { padding-left: 16px; } }
