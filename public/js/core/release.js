@@ -4,8 +4,9 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.105.1";
+export const SITE_VERSION = "1.105.2";
 export const CHANGES = [
+  "Round 126c — the menu bar stays the same height once scrolled, with the logo and buttons the same size: only its look changes",
   "Round 126b — menu bar change quicker (.35s) and the colours switch in half that time, so the icons never fade into the bar; on phones the white behind the status bar fades with it",
   "Round 126 — the page background is the cream #FBFAEF again",
   "Menu bar: a smoother change between the glass bar over the photo and the white bar once scrolled (an even ease, corners that round off gradually, the white filling in as the bar widens)",
