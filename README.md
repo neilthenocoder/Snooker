@@ -711,6 +711,18 @@ Typical use (a round drawn before the round before has finished): set the round'
 - Before this, the doubles rule "the same pair every frame" copied any player picked into every frame (Rich: "defaulting to all the same players").
 - `supabase/fixes/round124-bill-toms-last-32.sql`: Bill Toms' Last 32 as Rich drew it on paper (run once).
 
+## 3zm. Round 126: Rich's feedback (9–10 Dec 2026)
+
+All the styling is the last block of `public/css/sb.css` ("Round 126").
+- **Page background** `#FBFAEF` (`--bg` in `public/css/tokens.css`).
+- **Menu bar change** (over the photo ↔ scrolled): `--bar-t` / `--bar-ease`; the glass pill's corners start at 40px (30px on phones) rather than 999px so they round off gradually; the bar turns white as it widens and the full-width white (`.sb-header__inner::before`) and red line (`::after`) fade in once it is nearly there.
+- **Pop-up close X** centred (`.pop-x::before` positioned absolutely; the hidden "×" text was taking a grid row).
+- **Player page Competitions**: Season column, newest first (`pages/player.js`); `competitionStandings` in `core/bracket.js` says "in round 2" not "in the round 2".
+- **CueView** block rounded (18px), label a pill.
+- **Results strip names**: loser regular weight, 62% white; 14px (13px on phones).
+- **Phones, logged in or not**: logged out = red log-in button with an arrow icon (`main.js`); logged in = person icon on a dark circle with a green dot.
+- **Draws & results** (`admin/draws.js`): each `.dm-round` is a card (`.dm-round--done/part/todo/empty`) with `.dm-round-name` and `.dm-round-pill`; each match row gets `dm--done/todo/live/postponed/waiting` and a `.dm-state` tag in its actions.
+
 ## 4. Scoring rules (all in `public/js/core/rules.js`)
 
 | Rule | Current setting |
