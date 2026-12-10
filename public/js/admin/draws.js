@@ -199,7 +199,11 @@ export async function draws(el, { user, step = 0 } = {}) {
         };
         const ready = isEntry(m.a) && isEntry(m.b);
         const label = `${roundName(m.round, b.totalRounds, b)}: ${isEntry(m.a) ? b.entryById.get(m.a).name : "?"} v ${isEntry(m.b) ? b.entryById.get(m.b).name : m.isBye ? "bye" : "?"}`;
-        return html`<tr data-row="${m.row.id ?? ""}" data-round="${m.round}" data-slot="${m.slot}" data-label="${label}" class="dm ${m.isBye ? "dm-bye" : ""}">
+        // Round 126 (Rich: "when a result is confirmed … it says complete, or colour code them"): each match says where it is.
+        const state = m.isBye ? "" : m.row.status === "in_progress" ? "live" : (m.played || walkoverSide(m.row) || m.row.status === "completed") ? "done"
+          : m.row.status === "postponed" ? "postponed" : ready ? "todo" : "waiting";
+        const stateTag = state ? html`<span class="dm-state dm-state--${state}">${{ done: "✓ Complete", live: "● Live", postponed: "Postponed", todo: "To play", waiting: "Waiting for the draw" }[state]}</span>` : "";
+        return html`<tr data-row="${m.row.id ?? ""}" data-round="${m.round}" data-slot="${m.slot}" data-label="${label}" class="dm ${m.isBye ? "dm-bye" : ""} ${state ? `dm--${state}` : ""}">
           <td class="dm-a">${m.row.status === "in_progress" ? html`<span class="live-dot">Live</span> ` : m.row.status === "postponed" ? html`<span class="status postponed">postponed</span> ` : ""}${pickSide("a")}</td>
           <td class="dm-score">${m.isBye ? html`<span class="muted">bye</span>` : html`
             <input type="number" min="0" max="99" name="score_a" value="${m.row.score_a ?? ""}" style="width:58px" ${ready && !walkoverSide(m.row) ? "" : "disabled"}> –
@@ -212,7 +216,7 @@ export async function draws(el, { user, step = 0 } = {}) {
           <td class="dm-when">${m.isBye ? "" : html`<span class="dm-l">Date & time</span><input type="datetime-local" name="starts_at" value="${toLocalInput(m.row.starts_at)}">
             ${ready && !walkoverSide(m.row) && m.row.status !== "completed" ? html`<label class="home-switch" title="Not played on the day: shows as postponed until it is rearranged"><input type="checkbox" name="postponed" ${m.row.status === "postponed" ? "checked" : ""}> postponed</label>` : ""}`}</td>
           <td class="dm-venue">${m.isBye ? "" : html`<span class="dm-l">Venue</span><select name="venue_id"><option value="">–</option>${venues.map((v) => html`<option value="${v.id}" ${v.id === m.row.venue_id ? "selected" : ""}>${v.name}</option>`)}</select>`}</td>
-          <td class="dm-act">${!m.row.id ? "" : html`<button class="btn small green" data-save-row>Save</button>
+          <td class="dm-act">${stateTag}${!m.row.id ? "" : html`<button class="btn small green" data-save-row>Save</button>
             ${ready ? html`<a class="btn small ${m.row.status === "completed" || walkoverSide(m.row) ? "ghost" : "blue"}" href="/cup-scorecard/${m.row.no ?? m.row.id}" title="Score it frame by frame — everyone on the website sees it live">${m.row.status === "completed" ? "Scorecard" : m.row.status === "in_progress" ? "Carry on scoring live" : "Score live"}</a>` : ""}`}</td>
         </tr>`;
         };
@@ -220,8 +224,14 @@ export async function draws(el, { user, step = 0 } = {}) {
         const through = byes.filter((m) => isEntry(m.winner));
         const name = roundName(ri + 1, b.totalRounds, b);
         const played = real.filter((m) => m.played).length;
-        return html`<section class="dm-round" data-dm-round="${ri + 1}">
-          <h4 class="dm-round-h">${name}<small>${real.length ? `${played} of ${real.length} played` : "no matches"}${c.round_deadlines?.[ri + 1] ? ` · play by ${fmtDate(c.round_deadlines[ri + 1])}` : ""}</small></h4>
+        // Round 126 (Rich: "make each round a section with a clear divide and a bigger headline"): a card per round,
+        // its name big, and a pill saying whether the round is complete or how many matches are left.
+        const left = real.length - played;
+        const roundState = !real.length ? "empty" : left === 0 ? "done" : played ? "part" : "todo";
+        return html`<section class="dm-round dm-round--${roundState}" data-dm-round="${ri + 1}">
+          <h4 class="dm-round-h"><span class="dm-round-name">${name}</span>
+            <span class="dm-round-pill dm-round-pill--${roundState}">${!real.length ? (c.draw_mode === "redraw" ? "Not drawn yet" : "No matches yet") : left === 0 ? "✓ Round complete" : `${left} to play`}</span>
+            <small>${real.length ? `${played} of ${real.length} played` : "no matches"}${c.round_deadlines?.[ri + 1] ? ` · play by ${fmtDate(c.round_deadlines[ri + 1])}` : ""}</small></h4>
           <table class="data results-edit dm-table">
             <tbody>${real.map(matchRow)}</tbody>
             ${byes.length ? html`<tbody class="dm-byes" hidden>${byes.map(matchRow)}</tbody>
