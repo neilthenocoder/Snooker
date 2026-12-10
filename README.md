@@ -716,6 +716,7 @@ Typical use (a round drawn before the round before has finished): set the round'
 All the styling is the last block of `public/css/sb.css` ("Round 126").
 - **Page background** `#FBFAEF` (`--bg` in `public/css/tokens.css`).
 - **Menu bar change** (over the photo ↔ scrolled): `--bar-t` / `--bar-ease`; the glass pill's corners start at 40px (30px on phones) rather than 999px so they round off gradually; the bar turns white as it widens and the full-width white (`.sb-header__inner::before`) and red line (`::after`) fade in once it is nearly there.
+- **Round 126b** (Neil, iPhone: "too slow and looks weird"): `--bar-t` .35s; colours (`--bar-tc`, half of it) change faster than the shape so the icons never match the bar's colour mid-change; on phones `.sb-header::before` (the white above the bar) is always there and fades.
 - **Pop-up close X** centred (`.pop-x::before` positioned absolutely; the hidden "×" text was taking a grid row).
 - **Player page Competitions**: Season column, newest first (`pages/player.js`); `competitionStandings` in `core/bracket.js` says "in round 2" not "in the round 2".
 - **CueView** block rounded (18px), label a pill.
