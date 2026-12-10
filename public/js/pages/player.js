@@ -70,8 +70,10 @@ export default async function player(view, { params, user }) {
   const myComps = comps.entries.filter((e) => inEntry(e, p.id)).map((e) => {
     const c = comps.competitions.find((x) => x.id === e.competition_id);
     const b = buildBracket(comps.entries.filter((x) => x.competition_id === c.id), comps.matches.filter((m) => m.competition_id === c.id));
-    return { c, standing: competitionStandings(b).find((r) => r.entry.id === e.id) };
-  }).filter((x) => x.c);
+    return { c, season: seasons.find((s) => s.id === c.season_id), standing: competitionStandings(b).find((r) => r.entry.id === e.id) };
+  }).filter((x) => x.c)
+    // Round 126 (Rich): the same competitions are played every year, so each row says its season — newest first.
+    .sort((x, y) => String(y.season?.name ?? "").localeCompare(String(x.season?.name ?? "")) || x.c.name.localeCompare(y.c.name));
 
   // Rich, round 46: the trophy cabinet — each competition this player has won, with its trophy and how many times
   // ("Singles ×5"). Wins come from the knockout draws on the website and from Presentation night (awards), so the
@@ -234,6 +236,7 @@ export default async function player(view, { params, user }) {
 
     <section class="pp-sec" id="competitions"><div class="pp-sec__head"><h2>Competitions</h2></div>
       <div class="pp-card pp-tablecard">${dataTable([
+        { label: "Season", cell: (x) => x.season?.name ?? "–" },
         { label: "Competition", cell: (x) => html`<a href="${urls.competition(x.c)}">${x.c.name}</a>` },
         { label: "Result", cell: (x) => x.standing?.status ?? "–" },
       ], myComps, { empty: "Not entered in any knockout competitions." })}</div></section>
