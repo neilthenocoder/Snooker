@@ -3126,7 +3126,7 @@ html:not(#x) body:not(#sb) .pop-x::before { position: absolute; inset: 0; margin
      instead of staying fully round and snapping square at the very end;
    - the bar itself turns white as it widens, and the full-width white behind it only fades in once the bar is
      nearly there (and goes first on the way back), so no flat white band appears around a still-narrow pill. */
-:root:not(#x) { --bar-t: .6s; --bar-ease: cubic-bezier(.45, .05, .25, 1); }
+:root:not(#x) { --bar-t: .35s; --bar-ease: cubic-bezier(.25, .7, .25, 1); --bar-tc: calc(var(--bar-t) * .5); }
 html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header__inner { border-radius: 40px !important; }
 @media (max-width: 900px) { html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header__inner { border-radius: 30px !important; } }
 html.sb-scrolled:not(#x) body:not(#sb) .sb-header__inner { background-color: var(--surface); }
@@ -3207,3 +3207,21 @@ html:not(#x) body:not(#sb) .dm-table tr.dm-byes-toggle { border-top: 1px solid v
 }
 html:not(#x) body:not(#sb) .dm-table tr.dm td { background: transparent !important; }
 @media (max-width: 640px) { html:not(#x) body:not(#sb) .dm-table tr.dm { padding-left: 16px; } }
+
+/* Round 126b (Neil, on an iPhone: "too slow and looks weird"): quicker (.35s), and the colours change in half that time
+   while the shape keeps moving — before, the bar's background and its icons faded past each other slowly, and for a
+   moment the icons were the same colour as the bar and the bar looked empty. On phones the white behind the status bar
+   fades with the bar instead of switching on and off at once. */
+html:not(#x) body:not(#sb) .sb-header__inner { transition: padding var(--bar-t) var(--bar-ease), margin var(--bar-t) var(--bar-ease), max-width var(--bar-t) var(--bar-ease),
+  border-radius var(--bar-t) var(--bar-ease), min-height var(--bar-t) var(--bar-ease), background-color var(--bar-tc) ease, border-color var(--bar-tc) ease,
+  -webkit-backdrop-filter var(--bar-tc) ease, backdrop-filter var(--bar-tc) ease !important; }
+html:not(#x) body:not(#sb) .sb-header :is(.sb-navlink, .sb-btn, .sb-icon-btn, .sb-acct, .sb-burger, .sb-loginbtn, .sb-livebtn) { transition: background-color var(--bar-tc) ease, color var(--bar-tc) ease,
+  border-color var(--bar-tc) ease, height var(--bar-t) var(--bar-ease), width var(--bar-t) var(--bar-ease) !important; }
+html:not(#x) body:not(#sb) .sb-header :is(.sb-burger, .sb-acct, .sb-loginbtn, .sb-icon-btn, .sb-livebtn) svg { transition: stroke var(--bar-tc) ease, color var(--bar-tc) ease, fill var(--bar-tc) ease !important; }
+html:not(#x) body:not(#sb) .sb-header .sb-brand__mark img { transition: opacity var(--bar-tc) ease !important; }
+@media (max-width: 900px) {
+  html:not(#x) body:not(#sb) .sb-header { transition: background-color var(--bar-tc) ease; }
+  html:not(#x) body:not(#sb) .sb-header::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 100vh; background: var(--surface); pointer-events: none;
+    opacity: 1; transition: opacity var(--bar-tc) ease; }
+  html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header::before { opacity: 0; }
+}
