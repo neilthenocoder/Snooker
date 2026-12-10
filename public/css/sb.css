@@ -3225,3 +3225,17 @@ html:not(#x) body:not(#sb) .sb-header .sb-brand__mark img { transition: opacity 
     opacity: 1; transition: opacity var(--bar-tc) ease; }
   html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb) .sb-header::before { opacity: 0; }
 }
+
+/* Round 126c (Neil: "keep the same standard height on both the scroll and default variant … you do not have to make the
+   logo or anything smaller when being scrolled"): once scrolled the bar, logo and buttons keep exactly the size they
+   have at the top of the page. Only the look changes (glass → white, rounded → straight, the red line). */
+:root.sb-scrolled:not(#x) { --bar-pad: 14px; --logo-h: 52px; }
+html.sb-navover.sb-scrolled:not(#x) { --bar-pad: 10px; }
+html.sb-scrolled:not(#x) body:not(#sb) .sb-header :is(.sb-navlink, .sb-btn, .sb-icon-btn, .sb-acct) { height: 40px; }
+html.sb-scrolled:not(#x) body:not(#sb) .sb-header .sb-icon-btn { width: 40px; }
+html.sb-scrolled:not(#x) body:not(#sb) .sb-header .sb-acct__initials { width: 32px; height: 32px; }
+@media (max-width: 900px) {
+  :root.sb-scrolled:not(#x) { --bar-pad: 10px; --logo-h: 44px; }
+  html.sb-navover.sb-scrolled:not(#x) { --bar-pad: 10px; }
+  html.sb-navover.sb-scrolled:not(#x) body:not(#sb) .sb-header__inner { min-height: 0; }
+}
