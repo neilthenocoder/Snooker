@@ -242,10 +242,12 @@ export function competitionStandings(bracket) {
     if (r.entry.id === champion) return "Winner";
     if (r.out && r.reached === totalRounds) return "Runner-up";
     const name = (round) => roundName(round, totalRounds, bracket).replace(/^Round/, "round").replace(/^Pre-q/, "pre-q").replace(/^(Q|S|F)/, (c) => c.toLowerCase());
-    if (r.out) return `Out in the ${name(r.reached)}`;
+    // Round 126: "in round 2", not "in the round 2" ("the" only before quarter-finals, semi-finals, final, pre-qualifier).
+    const the = (round) => { const n = name(round); return /^round /.test(n) ? n : `the ${n}`; };
+    if (r.out) return `Out in ${the(r.reached)}`;
     if (!r.reached) return "Waiting for the draw";
-    if (r.lastWon && r.lastWon === r.reached) return `Through to the ${name(r.reached + 1)}`;
-    return `Playing in the ${name(r.reached)}`;
+    if (r.lastWon && r.lastWon === r.reached) return `Through to ${the(r.reached + 1)}`;
+    return `Playing in ${the(r.reached)}`;
   };
   return [...rows.values()]
     .map((r) => ({ ...r, status: status(r), alive: !r.out }))

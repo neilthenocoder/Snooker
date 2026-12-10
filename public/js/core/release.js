@@ -4,8 +4,16 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.104.0";
+export const SITE_VERSION = "1.105.0";
 export const CHANGES = [
+  "Round 126 — the page background is the cream #FBFAEF again",
+  "Menu bar: a smoother change between the glass bar over the photo and the white bar once scrolled (an even ease, corners that round off gradually, the white filling in as the bar widens)",
+  "Pop-ups: the close X sits in the middle of its circle",
+  "Player pages: the Competitions table has a Season column, newest first; results read \"Out in round 2\" instead of \"Out in the round 2\"",
+  "CueView: the block has rounded corners like the other boxes, and its CUEVIEW label is a pill",
+  "Home page results strip: the winner bold white, the loser regular in a softer grey; names a touch smaller (13px on phones)",
+  "Phones: logged out shows a red log-in button; logged in shows your person icon on a dark circle with a green dot",
+  "Draws & results: each round is its own card with a big heading and a Round complete / … to play pill; each match has a coloured bar and a tag — Complete (green, tinted), To play (amber), Live, Postponed, Waiting for the draw",
   "Round 125 — Team Pairs scorecard: each frame has its own pairs (each team's two pairs play two frames each) instead of one pair copied into every frame. Picking frames 1 and 2 fills frames 3 and 4 with the pairs crossed over; a player can't be picked for a third frame; four frames to start with. Bill Toms Last 32 as drawn (run supabase/fixes/round124-bill-toms-last-32.sql once)",
   "Round 124 — Draws & results: a \"Winner of …\" place that has been decided now says who came through (✓ St Neot through), so it no longer looks as if the winner hasn't gone into the next round. The 2026-27 Shoot Out set out as played (run supabase/fixes/round124-shootout-2026.sql once)",
   "Round 123 — Inter again (Rich): the whole site in Inter, and normal text at 16px, weight 500, letter spacing -0.02em, line height 140%, with 20px between paragraphs (news articles and info pages too; the article intro is 18px); headings in Inter Display",
