@@ -623,8 +623,13 @@ export async function saveSeoPage(row) {
 export async function deleteSeoPage(path) { await run(db.from("seo_pages").delete().eq("path", path)); invalidate(); }
 
 // Security: what the login form needs to know (never the whole private settings row).
-export async function loginGate(path = "/login") {
-  try { return (await run(db.rpc("login_gate", { p_path: path }))) ?? {}; } catch { return { login: path === "/login", custom: false, mfa_roles: [], access: "all" }; }
+// Round 128 (speed): asked once per address and remembered until the next save (main.js and auth.js both ask for
+// it while the page starts — that was a second trip to the database before anything showed).
+export function loginGate(path = "/login") {
+  const key = `gate:${path}`;
+  if (!cache.has(key)) cache.set(key, run(db.rpc("login_gate", { p_path: path })).then((g) => g ?? {})
+    .catch(() => { cache.delete(key); return { login: path === "/login", custom: false, mfa_roles: [], access: "all" }; }));
+  return cache.get(key);
 }
 export const loginWait = (email) => run(db.rpc("login_wait", { p_email: email })).catch(() => 0);
 export const loginRecord = (email, ok) => run(db.rpc("login_record", { p_email: email, p_ok: ok })).catch(() => null);

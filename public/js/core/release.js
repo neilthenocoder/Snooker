@@ -4,8 +4,9 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.106.0";
+export const SITE_VERSION = "1.107.0";
 export const CHANGES = [
+  "Round 128 — Dashboard spacing (Rich): one spacing system on every admin page — 24px between blocks, 16px inside a card, and the card's title, text, form and first table column all on the same left edge 24px in; tables run edge to edge; the dark Admin dashboard panel has even padding; Security → Login access lines up its round buttons. Menu bar: More ▾ over the banner no longer turns pale with white words when open. Speed: the database library's nine files load at once instead of in three steps, the login check is asked once instead of twice, and the edge function that writes the page's title and preview answers from memory instead of waiting on the database",
   "Round 127 — Draws & results: \"Enter the paper draw\" on each round with no results — everyone still in listed (and \"Winner of …\" for matches not played yet), matches picked in the order on the sheet, byes ticked; it warns about anyone missing or picked twice and one Save writes the whole round. The competition then draws each round itself",
   "The dashboard looks like the dashboard: a dark Admin dashboard panel at the top (search, links, sections), a cool grey page with no public footer, and one set of button colours — solid blue for the main action, white for row actions, red outline for Delete/Remove, dark for where you are",
   "Home page league table on phones: the green and red rows reach the right-hand edge of the table",

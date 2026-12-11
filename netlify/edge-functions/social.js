@@ -20,7 +20,11 @@
 //  goes out exactly as it is in index.html. It never stops a page from loading.
 // ─────────────────────────────────────────────────────────────
 const TTL_MS = 60_000;        // the site settings are asked for at most once a minute
-const WAIT_MS = 1500;         // never hold a page up longer than this
+const WAIT_MS = 800;          // never hold a page up longer than this (Round 128: was 1.5 s)
+// Round 128 (speed): the finished page is kept on Netlify's servers for 5 minutes (and, after that, handed out
+// at once while a fresh copy is made), so a visitor no longer waits for this function to ask the database.
+// A new deploy clears it. Changes under Admin → SEO / Site settings reach shared links within about 5 minutes.
+const CDN_CACHE = "public, s-maxage=300, stale-while-revalidate=604800";
 const DEFAULT_TEXT = "Fixtures, results, league tables, breaks and rankings for the St Blazey and District Snooker League, established 1941.";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,7 +32,7 @@ const env = (k) => { try { return globalThis.Netlify?.env?.get?.(k) ?? Deno.env.
 const web = (u) => (/^https?:\/\//i.test(String(u ?? "").trim()) ? String(u).trim() : "");
 const short = (text, n = 200) => { const t = String(text ?? "").replace(/\[[a-z]+\]/gi, " ").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1).replace(/\s+\S*$/, "")}…` : t; };
 
-let conf = null, confAt = 0, site = null, siteAt = 0, seo = null, seoAt = 0;
+let conf = null, confAt = 0;
 
 async function connection(request) {
   if (conf && Date.now() - confAt < TTL_MS * 10) return conf;
@@ -50,21 +54,23 @@ async function rows(c, query) {
   return res.ok ? res.json() : [];
 }
 
-async function settings(c) {
-  if (site && Date.now() - siteAt < TTL_MS) return site;
-  site = (await rows(c, "settings?select=*&limit=1").catch(() => []))[0] ?? {};
-  siteAt = Date.now();
-  return site;
+/** Round 128: once something has been fetched it is answered from memory straight away; when it is older than a
+ *  minute a fresh copy is fetched in the background for the next page (instead of the page waiting for it). */
+function remembered(get) {
+  let value = null, at = 0, pending = null;
+  const refresh = (c) => (pending ??= get(c).then((v) => { value = v; at = Date.now(); return v; }).finally(() => { pending = null; }));
+  return (c) => {
+    if (value === null) return refresh(c);
+    if (Date.now() - at > TTL_MS) refresh(c).catch(() => {});
+    return Promise.resolve(value);
+  };
 }
 
-/** Every page's own SEO settings (Admin → Website → SEO), asked for at most once a minute. */
-async function seoRows(c) {
-  if (seo && Date.now() - seoAt < TTL_MS) return seo;
-  seo = await rows(c, "seo_pages?select=*").catch(() => []);
-  if (!Array.isArray(seo)) seo = [];
-  seoAt = Date.now();
-  return seo;
-}
+/** The site settings row. */
+const settings = remembered(async (c) => (await rows(c, "settings?select=*&limit=1"))[0] ?? {});
+
+/** Every page's own SEO settings (Admin → Website → SEO). */
+const seoRows = remembered(async (c) => { const r = await rows(c, "seo_pages?select=*"); return Array.isArray(r) ? r : []; });
 const norm = (path) => (String(path || "/").replace(/\/+$/, "") || "/").toLowerCase();
 
 /** The lines between <!--social--> and <!--/social--> in index.html, filled in for this page. */
@@ -96,7 +102,7 @@ export default async (request, context) => {
   // The app's name, colours and icons for "Add to Home Screen" / install.
   if (url.pathname === "/manifest.webmanifest") {
     try {
-      const c = await connection(request), s = await settings(c), icons = s.app_icons ?? {};
+      const c = await connection(request), s = await settings(c).catch(() => ({})), icons = s.app_icons ?? {};
       if (!web(icons.i192) || !web(icons.i512)) return response;
       const manifest = await response.json();
       manifest.icons = [
@@ -115,10 +121,14 @@ export default async (request, context) => {
     page = await response.text();
     if (!page.includes("<!--social-->")) return asItWas();
     const c = await connection(request);
-    const s = await settings(c);
     const slug = url.pathname.match(/^\/news\/([^/]+)\/?$/)?.[1];
-    const article = slug ? (await rows(c, `articles?select=*&slug=eq.${encodeURIComponent(decodeURIComponent(slug))}&is_published=eq.true&limit=1`).catch(() => []))[0] : null;
-    const own = (await seoRows(c)).find((r) => norm(r.path) === norm(url.pathname));
+    // Round 128: the three questions go to the database together, not one after the other.
+    const [s, seoList, article] = await Promise.all([
+      settings(c).catch(() => ({})),
+      seoRows(c).catch(() => []),
+      slug ? rows(c, `articles?select=*&slug=eq.${encodeURIComponent(decodeURIComponent(slug))}&is_published=eq.true&limit=1`).then((r) => r[0] ?? null).catch(() => null) : null,
+    ]);
+    const own = seoList.find((r) => norm(r.path) === norm(url.pathname));
     const siteTitle = String(s.social_title ?? "").trim() || conf.name;
     const siteText = String(s.social_description ?? "").trim() || DEFAULT_TEXT;
     const siteImage = web(s.social_image_url);
@@ -136,6 +146,7 @@ export default async (request, context) => {
     const out = page.replace(/<!--social-->[\s\S]*?<!--\/social-->/, () => `<!--social-->\n  ${filled}\n  <!--/social-->`)   /* a function, so "$&" or "$'" in a headline is only ever text */.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
     const headers = new Headers(response.headers);
     headers.delete("content-length");
+    if (response.status === 200) headers.set("Netlify-CDN-Cache-Control", CDN_CACHE);
     return new Response(out, { status: response.status, headers });
   } catch {
     return page === null ? response : asItWas();
@@ -146,4 +157,5 @@ export const config = {
   path: "/*",
   excludedPath: ["/js/*", "/css/*", "/assets/*", "/.netlify/*", "/robots.txt", "/sitemap.xml", "/_headers", "/_redirects"],
   onError: "bypass",
+  cache: "manual",      // Round 128: lets Netlify keep the finished page (see CDN_CACHE above)
 };

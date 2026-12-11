@@ -3338,3 +3338,126 @@ html:not(#x) body:not(#sb) .dm-round-h .paper-open svg { width: 16px; height: 16
   .paper-row .paper-no { grid-area: n; } .paper-row [data-pa="a"] { grid-area: a; } .paper-row [data-pa="b"] { grid-area: b; } .paper-row .paper-x { grid-area: x; } .paper-v { display: none; }
 }
 html:not(#x) body:not(#sb):not(#sc) .paper-row select.paper-dup { border: 2px solid var(--adm-danger, #C8102E) !important; background-color: #FFF1F3 !important; color: #8A0B20 !important; }
+
+/* ═════════════════════════════════════════════════════════════
+   Round 12 Dec (Rich: "Performance page has some spacing issues / margin / padding … actually most pages in the admin tools")
+   One spacing system for the whole dashboard (Refactoring UI):
+     · one scale only — 4 · 8 · 12 · 16 · 24 · 32 · 48 — nothing in between;
+     · more space between groups than inside them (24 between blocks, 16 inside a card, 8 under a label);
+     · one left edge per card: the card's title, its text, its form and the first column of its table all start 24px in;
+     · tables run edge to edge inside their card (so the row stripes do) but their text keeps that same edge;
+     · fewer lines: spacing separates things, not borders.
+   Phones (≤720px) keep their own card-style tables; only the gaps between blocks change there.
+   ═════════════════════════════════════════════════════════════ */
+:root { --adm-pad: 24px; --adm-gap: 24px; --adm-in: 16px; }
+@media (max-width: 720px) { :root { --adm-pad: 16px; --adm-gap: 16px; --adm-in: 12px; } }
+
+/* 0. The menu bar's "More ▾" over the banner: open, it stays see-through dark with white words
+      (it went pale grey with white words — the words disappeared). */
+html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb):not(#sp) .sb-header .sb-morebtn:hover { background: rgba(255, 255, 255, .14) !important; color: #fff !important; }
+html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb):not(#sp) .sb-header .sb-morebtn[aria-expanded="true"] { background: rgba(255, 255, 255, .22) !important; color: #fff !important; }
+html.sb-navover:not(.sb-scrolled):not(#x) body:not(#sb):not(#sp) .sb-header .sb-morebtn .sb-icon { stroke: currentColor; }
+
+/* 1. The dark "Admin dashboard" panel: the same 16px all round (there was 38px under the tabs, 14px above the label). */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-console { margin: 24px 0 24px; padding: 16px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-console__label { margin: 0 4px 12px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-console .adm-bar { margin: 0 0 12px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-console .adm-pull--tabs { margin: 0; }
+@media (max-width: 640px) { html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-console { margin: 12px -4px 16px; padding: 12px; } }
+
+/* 2. The top of each page: breadcrumbs → title → its pages → the page itself. The page's own pills sit a step
+      further from the content than from the title, so they read as navigation, not as part of the first card. */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .admin-crumbs { margin: 0 0 24px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-head { margin: 0 0 24px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-lede { margin: 8px 0 0; line-height: 1.5; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-pull--sub { margin: 0 0 32px; }
+@media (max-width: 720px) {
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .admin-crumbs { margin-bottom: 16px; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-head { margin-bottom: 16px; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) .adm-pull--sub { margin-bottom: 24px; }
+}
+
+/* 3. Blocks on a page (notes, toolbars, cards, forms): 24px apart, every time — they were 0, 16 or 36px apart. */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > *,
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > * { margin-top: 0 !important; margin-bottom: var(--adm-gap) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > :last-child,
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > :last-child { margin-bottom: 0 !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .stack > * + * { margin-top: var(--adm-gap) !important; }
+/* a toolbar (search, filters) belongs to the list under it: closer to it than to the note above */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .toolbar:not(:last-child),
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > .toolbar:not(:last-child) { margin-bottom: var(--adm-in) !important; }
+/* the buttons under a note go with that note */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .notice:has(+ .btn-row) { margin-bottom: var(--adm-in) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .notice { padding: 14px 16px; line-height: 1.5; }
+
+/* 4. Inside a card (computers and tablets). */
+@media (min-width: 721px) {
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel { display: flow-root !important; padding: 0 !important; }   /* flow-root: the first and last 24px stay inside the card */
+  /* the title */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .panel-head {
+    margin: 0 !important; padding: 20px var(--adm-pad) var(--adm-in) !important; border: 0 !important; box-shadow: none !important; font-size: 17px !important; line-height: 1.3 !important; }
+  /* everything in the card starts at the title's left edge … */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :not(.panel-head):not(.panel-foot):not(.table-scroll):not(.table-fold):not(.pager):not(.form):not(.form-actions):not(.save-all-row):not(.panel):not(.crud-group):not(.dm-round):not(.paper-box) {
+    margin-left: var(--adm-pad) !important; margin-right: var(--adm-pad) !important; }
+  /* … and is 16px from the thing above it (0 straight under the title, which already has its 16px) */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > * { margin-bottom: 0 !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > * + * { margin-top: var(--adm-in) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(.panel-head, .form) + *,
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(.table-scroll, .table-fold) + :is(.pager, .panel-foot) { margin-top: 0 !important; }
+  /* a card with no title: its first words are 24px from the top */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :first-child:not(.panel-head):not(.table-scroll):not(.table-fold):not(.form):not(.panel):not(.crud-group):not(.dm-round) { margin-top: var(--adm-pad) !important; }
+  /* the last thing in a card is 24px from its bottom edge (a table runs to the edge, so it gets a little room instead) */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :last-child:not(.table-scroll):not(.table-fold):not(.pager):not(.panel-foot):not(.form):not(.form-actions):not(.save-all-row):not(.panel):not(.crud-group):not(.dm-round) { margin-bottom: var(--adm-pad) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(.table-scroll, .table-fold):last-child { padding-bottom: 8px; }
+  /* sub-headings inside a card start a new group: more room above than below */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(h3, h4):not(:first-child):not(.panel-head + *) { margin-top: 32px !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(h3, h4) + * { margin-top: 8px !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > label + :is(label, .check) { margin-top: var(--adm-in) !important; }
+
+  /* tables: the rows reach the card's edges, the words line up with the title */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .table-scroll > table.data :is(th, td):first-child,
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .table-fold > .table-scroll > table.data :is(th, td):first-child { padding-left: var(--adm-pad) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .table-scroll > table.data :is(th, td):last-child,
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .table-fold > .table-scroll > table.data :is(th, td):last-child { padding-right: var(--adm-pad) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .pager { padding: 12px var(--adm-pad) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .panel-foot { padding: 16px var(--adm-pad) !important; }
+
+  /* a form inside a card: no second box, just the card's own padding */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .form {
+    margin: 0 !important; padding: 0 var(--adm-pad) var(--adm-pad) !important; background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .form:first-child { padding-top: var(--adm-pad) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > * + .form:not(.panel-head + .form) { margin-top: var(--adm-in) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > .form > .form-actions:last-child { margin: var(--adm-pad) calc(var(--adm-pad) * -1) calc(var(--adm-pad) * -1) !important; padding: 12px var(--adm-pad) !important; }
+  /* the Save bar at the foot of a card */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(.form-actions, .save-all-row) { margin-left: 0 !important; margin-right: 0 !important; padding: 12px var(--adm-pad) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .panel > :is(.form-actions, .save-all-row):not(:first-child) { margin-top: var(--adm-pad) !important; }
+
+  /* a form that holds whole cards (Security): the cards are the boxes, the form is just the wrapper */
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .form:has(> .panel) { padding: 0 !important; background: transparent !important; box-shadow: none !important; border: 0 !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .form:has(> .panel) > * + * { margin-top: var(--adm-gap) !important; }
+  html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .form:has(> .panel) > .form-actions:last-child { margin: var(--adm-gap) 0 0 !important; padding: 12px var(--adm-pad) !important; border: 0 !important; border-radius: 18px !important; }
+}
+
+/* 5. A form on its own (not in a card): the same 24px padding and 16px between fields. */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .form:not(:has(> .panel)),
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > .form:not(:has(> .panel)) { padding: var(--adm-pad); }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .form:not(:has(> .panel)) > .form-actions:last-child,
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > .form:not(:has(> .panel)) > .form-actions:last-child { margin: var(--adm-pad) calc(var(--adm-pad) * -1) calc(var(--adm-pad) * -1) !important; padding-left: var(--adm-pad) !important; padding-right: var(--adm-pad) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .form label { margin-bottom: var(--adm-in); }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .form .grid-2 { gap: 0 var(--adm-in); }
+
+/* 6. Small fixes found on the way. */
+/* spacer divs the pages used before this system (e.g. Results to approve): the gaps above replace them */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body div:empty[style^="height:"]:not([class]):not([id]) { display: none !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > :empty, html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > :empty { margin: 0 !important; }
+/* the Dashboard's "needs you" row takes no room while it has nothing in it */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .ov-grid:not(:has(> :not(:empty))) { display: none !important; }
+/* headings between blocks (Dashboard "Sections"): a new group, so more room above than below */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > :is(h2, h3):not(:first-child), html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > :is(h2, h3):not(:first-child) { margin-top: 40px !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > :is(h2, h3), html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > div:not([class]) > :is(h2, h3) { margin-bottom: var(--adm-in) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .adm-group + .adm-group, html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body > .adm-all + .adm-all { margin-top: 40px !important; }
+/* tick boxes and round buttons: the box beside its words (Security → Login access had the circles floating mid-row) */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body label.check { display: flex; align-items: flex-start; gap: 10px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body label.check > input:is([type="radio"], [type="checkbox"]) { flex: none !important; width: 18px !important; height: 18px !important; margin: 1px 0 0 !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .sec-radios { gap: 12px; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .sec-radios > label { margin: 0 !important; }
