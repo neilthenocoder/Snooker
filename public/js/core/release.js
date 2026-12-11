@@ -4,8 +4,12 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.105.2";
+export const SITE_VERSION = "1.106.0";
 export const CHANGES = [
+  "Round 127 — Draws & results: \"Enter the paper draw\" on each round with no results — everyone still in listed (and \"Winner of …\" for matches not played yet), matches picked in the order on the sheet, byes ticked; it warns about anyone missing or picked twice and one Save writes the whole round. The competition then draws each round itself",
+  "The dashboard looks like the dashboard: a dark Admin dashboard panel at the top (search, links, sections), a cool grey page with no public footer, and one set of button colours — solid blue for the main action, white for row actions, red outline for Delete/Remove, dark for where you are",
+  "Home page league table on phones: the green and red rows reach the right-hand edge of the table",
+  "Phones: the back to top button sits clear above the bottom menu (also on iPhones)",
   "Round 126c — the menu bar stays the same height once scrolled, with the logo and buttons the same size: only its look changes",
   "Round 126b — menu bar change quicker (.35s) and the colours switch in half that time, so the icons never fade into the bar; on phones the white behind the status bar fades with it",
   "Round 126 — the page background is the cream #FBFAEF again",
