@@ -3461,3 +3461,15 @@ html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body labe
 html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body label.check > input:is([type="radio"], [type="checkbox"]) { flex: none !important; width: 18px !important; height: 18px !important; margin: 1px 0 0 !important; }
 html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .sec-radios { gap: 12px; }
 html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .sec-radios > label { margin: 0 !important; }
+
+/* ═════ Round 128b (Rich) ═════ */
+/* League tables: the points sit a little in from the right-hand end of the row (the green and red rows ended right at "30"),
+   so the figures move a touch to the left and the coloured row has room to breathe. */
+@media (max-width: 760px) {
+  html:not(#x) body:not(#sb):not(#sp) .sb-lt :is(th, td):last-child { padding-right: 16px !important; }
+}
+@media (min-width: 761px) {
+  html:not(#x) body:not(#sb):not(#sp) .sb-lt :is(th, td):last-child { padding-right: 20px !important; }
+}
+/* Dashboard: the pages under a title are evenly spaced — no wider gap (and line) between groups such as All pages | Logins. */
+html:not(#x) body:not(#sb):not(#sp) .adm-sub__sep { display: none !important; }
