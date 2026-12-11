@@ -231,7 +231,9 @@ export async function draws(el, { user, step = 0 } = {}) {
         return html`<section class="dm-round dm-round--${roundState}" data-dm-round="${ri + 1}">
           <h4 class="dm-round-h"><span class="dm-round-name">${name}</span>
             <span class="dm-round-pill dm-round-pill--${roundState}">${!real.length ? (c.draw_mode === "redraw" ? "Not drawn yet" : "No matches yet") : left === 0 ? "✓ Round complete" : `${left} to play`}</span>
-            <small>${real.length ? `${played} of ${real.length} played` : "no matches"}${c.round_deadlines?.[ri + 1] ? ` · play by ${fmtDate(c.round_deadlines[ri + 1])}` : ""}</small></h4>
+            <small>${real.length ? `${played} of ${real.length} played` : "no matches"}${c.round_deadlines?.[ri + 1] ? ` · play by ${fmtDate(c.round_deadlines[ri + 1])}` : ""}</small>
+            ${!played && !list.some((m) => m.row.status === "in_progress" || walkoverSide(m.row)) ? html`<button type="button" class="btn small paper-open" data-paper="${ri + 1}">${icon("pencil", 16)}<span>${real.length ? "Change" : "Enter"} the paper draw</span></button>` : ""}</h4>
+          <div class="paper-box" data-paper-box="${ri + 1}" hidden></div>
           <table class="data results-edit dm-table">
             <tbody>${real.map(matchRow)}</tbody>
             ${byes.length ? html`<tbody class="dm-byes" hidden>${byes.map(matchRow)}</tbody>
@@ -386,6 +388,84 @@ export async function draws(el, { user, step = 0 } = {}) {
 
   const asEntries = (list, competitionId, from = 0) => list.map((e, i) => ({ competition_id: competitionId, name: e.name, team_id: e.team_id ?? null, player_id: e.player_id ?? null, partner_id: e.partner_id ?? null, seed: from + i + 1 }));
 
+  // ── Round 127 (Rich: "love the idea of the paper entry"): enter a round's draw from the paper sheet in one go. ──
+  // Everyone still in is listed (round 1: every entrant; later rounds: the winners so far, and "Winner of …" for a match not
+  // played yet, so a round can be drawn before the one before it has finished). Pick the matches in the order on the sheet,
+  // tick the byes; the check below lists anyone missing or picked twice, and Save writes the whole round at once.
+  // The competition then draws each round itself (draw_mode "redraw"), so winners are never paired by their place in the draw.
+  const sideName = (x) => (isEntry(x) ? entryName(x) : "?");
+  const stillIn = (round) => {
+    if (round === 1) return entries.map((e) => ({ key: e.id, label: e.name }));
+    const out = [];
+    for (const m of b.rounds[round - 2] ?? []) {
+      if (isEntry(m.winner)) out.push({ key: m.winner, label: entryName(m.winner) });
+      else if (m.row.id && m.winner === PENDING) out.push({ key: `w:${m.row.id}`, label: `Winner of ${sideName(m.a)} v ${sideName(m.b)}` });
+    }
+    return out;
+  };
+  const keyOf = (m, side) => (m.row[`from_${side}`] && !isEntry(m[side]) ? `w:${m.row[`from_${side}`]}` : isEntry(m[side]) ? m[side] : "");
+  const paperOpen = (box, round) => {
+    const people = stillIn(round), slots = b.rounds[round - 1] ?? [];
+    const label = new Map(people.map((p) => [p.key, p.label]));
+    const current = slots.filter((m) => !m.isBye && (keyOf(m, "a") || keyOf(m, "b")));
+    const byesNow = new Set(slots.filter((m) => m.isBye).map((m) => keyOf(m, "a") || keyOf(m, "b")).filter(Boolean));
+    const need = Math.max(1, Math.min(slots.length, Math.floor(people.length / 2)));
+    const start = current.map((m) => [keyOf(m, "a"), keyOf(m, "b")]);
+    while (start.length < need) start.push(["", ""]);
+    const opts = (sel) => html`<option value="">— choose —</option>${people.map((p) => html`<option value="${p.key}" ${p.key === sel ? "selected" : ""}>${p.label}</option>`)}`;
+    const rowHtml = (pair, i) => html`<li class="paper-row"><span class="paper-no">${i + 1}</span>
+      <select data-pa="a" aria-label="Match ${i + 1}, home">${opts(pair[0])}</select><span class="paper-v">v</span>
+      <select data-pa="b" aria-label="Match ${i + 1}, away">${opts(pair[1])}</select>
+      <button type="button" class="paper-x" data-paper-del aria-label="Remove match ${i + 1}">✕</button></li>`;
+    const name = roundName(round, b.totalRounds, b);
+    mount(box, html`<div class="paper">
+      <div class="paper-head"><h5>Enter the ${name.toLowerCase()} draw from your sheet</h5>
+        <p>Pick each match in the order it is on your sheet, home first. Then tick everyone who has a bye.
+        ${people.length} ${people.length === 1 ? "is" : "are"} still in. The check underneath tells you if anyone is missing or picked twice. Saving replaces this round's pairings.</p></div>
+      <ol class="paper-rows" data-paper-rows>${start.map(rowHtml)}</ol>
+      <div class="btn-row"><button type="button" class="btn small" data-paper-add>+ Add a match</button></div>
+      <div class="paper-byes"><h6>Byes <small>— straight through to the ${roundName(round + 1, b.totalRounds, b).toLowerCase()}</small></h6>
+        <div class="paper-byelist">${people.map((p) => html`<label class="paper-bye"><input type="checkbox" value="${p.key}" data-paper-bye ${byesNow.has(p.key) ? "checked" : ""}> ${p.label}</label>`)}</div>
+        <button type="button" class="btn small" data-paper-rest>Put everyone not in a match on a bye</button></div>
+      <div class="paper-check" data-paper-check aria-live="polite"></div>
+      <div class="btn-row"><button type="button" class="btn green" data-paper-save="${round}">Save the ${name.toLowerCase()} draw</button>
+        <button type="button" class="btn ghost" data-paper-cancel>Cancel</button></div>
+    </div>`);
+    box.hidden = false;
+    box._paper = { round, people, label, slots, rowHtml };
+    paperCheck(box);
+    box.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
+  const paperRead = (box) => {
+    const pairs = [...box.querySelectorAll(".paper-row")].map((li) => [li.querySelector('[data-pa="a"]').value, li.querySelector('[data-pa="b"]').value]);
+    const byes = [...box.querySelectorAll("[data-paper-bye]:checked")].map((x) => x.value);
+    return { pairs, byes };
+  };
+  const paperCheck = (box) => {
+    const { people, label, slots } = box._paper;
+    const { pairs, byes } = paperRead(box);
+    const used = new Map();
+    const add = (k, where) => { if (!k) return; used.set(k, [...(used.get(k) ?? []), where]); };
+    pairs.forEach(([x, y], i) => { add(x, `match ${i + 1}`); add(y, `match ${i + 1}`); });
+    byes.forEach((k) => add(k, "a bye"));
+    const matches = pairs.filter(([x, y]) => x && y);
+    const problems = [];
+    pairs.forEach(([x, y], i) => { if (!!x !== !!y) problems.push(`Match ${i + 1} has only one ${c.kind === "Team" ? "team" : "player"} — choose the other, or remove the match and tick a bye.`); });
+    for (const [k, where] of used) if (where.length > 1) problems.push(`${label.get(k)} is in twice (${where.join(" and ")}).`);
+    const missing = people.filter((p) => !used.has(p.key));
+    if (missing.length) problems.push(`Not drawn yet (${missing.length}): ${missing.map((p) => p.label).join(", ")}.`);
+    if (matches.length + byes.length > slots.length) problems.push(`That is ${matches.length + byes.length} places, but this round has room for ${slots.length}.`);
+    if (!matches.length) problems.push("No matches yet.");
+    // mark the boxes that are in twice
+    for (const sel of box.querySelectorAll(".paper-row select")) sel.classList.toggle("paper-dup", !!sel.value && (used.get(sel.value)?.length ?? 0) > 1);
+    mount($("[data-paper-check]", box), problems.length
+      ? html`<div class="paper-bad"><b>Not ready yet</b><ul>${problems.map((p) => html`<li>${p}</li>`)}</ul></div>`
+      : html`<div class="paper-ok">✓ Everyone is in: ${matches.length} match${matches.length === 1 ? "" : "es"}${byes.length ? ` and ${byes.length} bye${byes.length === 1 ? "" : "s"}` : ""}. Ready to save.</div>`);
+    $("[data-paper-save]", box).disabled = problems.length > 0;
+    return !problems.length;
+  };
+  root.addEventListener("change", (e) => { const box = e.target.closest("[data-paper-box]"); if (box?._paper) paperCheck(box); });
+
   root.addEventListener("click", (e) => guard(async () => {
     const t = e.target;
     // ── live draw ──
@@ -459,6 +539,55 @@ export async function draws(el, { user, step = 0 } = {}) {
       // This draw wasn't made live; and once there is a draw, the entry form closes for this competition.
       if (c.draw_live || c.entries_open) await save("competitions", { id: c.id, draw_live: null, entries_open: false });
       toast("Draw made"); redraw();
+    }
+    const pb = t.closest("[data-paper], [data-paper-cancel], [data-paper-add], [data-paper-del], [data-paper-rest], [data-paper-save]");
+    if (pb?.matches("[data-paper]")) {
+      const box = root.querySelector(`[data-paper-box="${pb.dataset.paper}"]`);
+      if (!box.hidden) { box.hidden = true; mount(box, html``); return; }
+      return paperOpen(box, Number(pb.dataset.paper));
+    }
+    if (pb?.matches("[data-paper-cancel]")) { const box = pb.closest("[data-paper-box]"); box.hidden = true; mount(box, html``); return; }
+    if (pb?.matches("[data-paper-add]")) {
+      const box = pb.closest("[data-paper-box]"), list = $("[data-paper-rows]", box);
+      list.insertAdjacentHTML("beforeend", String(box._paper.rowHtml(["", ""], list.children.length)));
+      return paperCheck(box);
+    }
+    if (pb?.matches("[data-paper-del]")) {
+      const box = pb.closest("[data-paper-box]"); pb.closest(".paper-row").remove();
+      $$(".paper-no", box).forEach((n, i) => { n.textContent = i + 1; });
+      return paperCheck(box);
+    }
+    if (pb?.matches("[data-paper-rest]")) {
+      const box = pb.closest("[data-paper-box]"), { pairs } = paperRead(box);
+      const inMatch = new Set(pairs.flat().filter(Boolean));
+      for (const cb of box.querySelectorAll("[data-paper-bye]")) cb.checked = !inMatch.has(cb.value);
+      return paperCheck(box);
+    }
+    if (pb?.matches("[data-paper-save]")) {
+      const box = pb.closest("[data-paper-box]");
+      if (!paperCheck(box)) return;
+      const round = Number(pb.dataset.paperSave), { slots } = box._paper, { pairs, byes } = paperRead(box);
+      const plan = [...pairs.filter(([x, y]) => x && y).map(([x, y]) => ({ a: x, b: y })), ...byes.map((x) => ({ a: x, b: null, bye: true }))];
+      const ids = slots.map((m) => rows.find((r) => r.round === round && r.slot === m.slot)?.id);
+      if (ids.slice(0, plan.length).some((x) => !x)) return toast("This round is missing some of its places — make the draw again first.", "error");
+      if (!(await confirmBox(`Save the ${roundName(round, b.totalRounds, b).toLowerCase()} draw? ${plan.length - byes.length} matches${byes.length ? ` and ${byes.length} byes` : ""}. It replaces the pairings in this round.`))) return;
+      pb.disabled = true;
+      const side = (k) => (k?.startsWith("w:") ? { entry: null, from: k.slice(2) } : { entry: k || null, from: null });
+      try {
+        // first empty every place in the round (so a "Winner of …" place changed back to a plain name isn't blanked
+        // by the database), then write the draw: matches first, then byes; places left over stay empty.
+        for (const id of ids) if (id) await save("competition_matches", { id, entry_a: null, entry_b: null, from_a: null, from_b: null, bye_a: false, bye_b: false });
+        for (let i = 0; i < ids.length; i++) {
+          if (!ids[i]) continue;
+          const p = plan[i], A = side(p?.a), B = side(p?.b);
+          await save("competition_matches", p
+            ? { id: ids[i], entry_a: A.entry, from_a: A.from, entry_b: p.bye ? null : B.entry, from_b: p.bye ? null : B.from, bye_a: false, bye_b: !!p.bye,
+                score_a: null, score_b: null, walkover: null, status: "scheduled" }
+            : { id: ids[i], entry_a: null, entry_b: null, from_a: null, from_b: null, bye_a: true, bye_b: true, score_a: null, score_b: null, walkover: null, status: "scheduled" });
+        }
+        if (c.draw_mode !== "redraw") await save("competitions", { id: c.id, draw_mode: "redraw" });
+      } finally { pb.disabled = false; }
+      toast(`${roundName(round, b.totalRounds, b)} draw saved`); redraw();
     }
     if (t.matches("[data-redraw]")) {
       const round = Number(t.dataset.redraw);
