@@ -3239,3 +3239,102 @@ html.sb-scrolled:not(#x) body:not(#sb) .sb-header .sb-acct__initials { width: 32
   html.sb-navover.sb-scrolled:not(#x) { --bar-pad: 10px; }
   html.sb-navover.sb-scrolled:not(#x) body:not(#sb) .sb-header__inner { min-height: 0; }
 }
+
+/* ── Round 127 (Rich's feedback, 10 Dec 2026) ─────────────────────────────────────────────────────── */
+/* Home page league table (Rich: the green and red promotion/relegation rows "need to extend a little further to the right
+   so they match the width of the column"): the table's box was pulled 12px left for the badges but not 12px right. */
+html:not(#x) body:not(#sb) .sb-split .sb-table-wrap, html:not(#x) body:not(#sb) #view .sb-split .sb-table-wrap { margin-right: -12px; padding-right: 12px; max-width: none; }
+
+/* Phones: back to top sits clear above the bottom menu (Rich: "back to top button is obscured half under the mobile bottom
+   menu"). It was a fixed 76px from the bottom, but on an iPhone the menu is lifted by the home-bar area (safe area), so the
+   button ended up half under it. Now it follows the menu's height plus that area, with a 14px gap. */
+@media (max-width: 900px) {
+  html.has-bnav:not(#x) body:not(#sb) .to-top.round-btn { bottom: calc(var(--bnav-bar, 62px) + 8px + env(safe-area-inset-bottom) + 14px) !important; }
+}
+@media (max-width: 900px) and (display-mode: standalone), (max-width: 900px) and (display-mode: fullscreen) {
+  html.has-bnav:not(#x) body:not(#sb) .to-top.round-btn { bottom: calc(var(--bnav-bar, 62px) + max(22px, calc(8px + env(safe-area-inset-bottom))) + 14px) !important; }
+}
+
+/* ── The dashboard looks like the dashboard (Rich: "the whole of admin needs to look like admin as it can be confusing where
+   you are sometimes"; "consistency with the colours in the admin"). ────────────────────────────────────────────────
+   1. A cool grey page instead of the cream, and no public footer/sponsors.
+   2. The search, quick links and section tabs sit in one dark "Admin dashboard" panel at the top of every admin page.
+   3. One set of button colours everywhere in the dashboard, always meaning the same thing:
+        solid blue  = the main action (Save, + Add new, Make the draw, Score live …)
+        white       = everyday actions on a row (View, Edit, Scorecard, Postpone …)
+        red outline = Delete / Remove
+        dark        = the tab or page you are on (sections, pages, switches) — no more red or blue for "you are here". */
+:root:not(#x) { --adm-ink: #15201B; --adm-bg: #ECEFF3; --adm-blue: #0B5FB0; --adm-blue-dark: #084A8A; --adm-line: #CBD2D9; --adm-danger: #C8102E; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc), html:has(body[data-page="admin"]):not(#x) { background: var(--adm-bg) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) :is(.site-footer, .sb-footer, .sponsors, .sb-sponsors, .sb-partners) { display: none !important; }
+
+/* 2. the dark panel */
+html:not(#x) body:not(#sb) .adm-console { margin: 18px 0 22px; padding: 14px 16px 12px; border-radius: 22px; background: var(--adm-ink); color: #fff;
+  box-shadow: 0 10px 30px -18px rgba(10, 20, 16, .6); }
+.adm-console__label { display: flex; align-items: center; gap: 7px; margin: 0 2px 10px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #FFD237; }
+.adm-console__label svg { stroke: currentColor; fill: none; }
+html:not(#x) body:not(#sb) .adm-console .adm-bar { margin: 0 0 10px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+html:not(#x) body:not(#sb) .adm-console .adm-find { background: #fff; border-color: transparent; }
+html:not(#x) body:not(#sb) .adm-console .adm-barlink { background: rgba(255, 255, 255, .1) !important; border-color: rgba(255, 255, 255, .16) !important; color: #fff !important; }
+html:not(#x) body:not(#sb) .adm-console .adm-barlink svg { stroke: currentColor; }
+html:not(#x) body:not(#sb) .adm-console .adm-barlink:hover { background: rgba(255, 255, 255, .2) !important; }
+html:not(#x) body:not(#sb) .adm-console .adm-tabs { margin: 0; padding: 4px; background: rgba(255, 255, 255, .07) !important; border: 0 !important; box-shadow: none !important; border-radius: 16px; }
+html:not(#x) body:not(#sb) .adm-console .adm-tab { color: rgba(255, 255, 255, .78) !important; background: transparent !important; }
+html:not(#x) body:not(#sb) .adm-console .adm-tab svg { stroke: currentColor; }
+html:not(#x) body:not(#sb) .adm-console .adm-tab:hover { color: #fff !important; background: rgba(255, 255, 255, .1) !important; }
+html:not(#x) body:not(#sb) .adm-console .adm-tab.on { background: #fff !important; color: var(--adm-ink) !important; }
+html:not(#x) body:not(#sb) .adm-console .adm-pull__btn { background: #fff !important; color: var(--adm-ink) !important; }
+
+/* 3. buttons */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm :is(.btn, button.btn, a.btn) { background: #fff !important; color: var(--adm-ink) !important; border: 1px solid var(--adm-line) !important;
+  box-shadow: none !important; font-weight: 700; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm :is(.btn, button.btn, a.btn):hover { border-color: #8E99A4 !important; background: #F6F8FA !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm :is(.btn.green, .btn.blue, .btn.primary, .btn:not(.small):not(.ghost):not(.secondary), form .btn[type="submit"]:not(.ghost)) {
+  background: var(--adm-blue) !important; color: #fff !important; border-color: var(--adm-blue) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm :is(.btn.green, .btn.blue, .btn.primary, .btn:not(.small):not(.ghost):not(.secondary), form .btn[type="submit"]:not(.ghost)):hover {
+  background: var(--adm-blue-dark) !important; border-color: var(--adm-blue-dark) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm .btn:is([data-delete], [data-del], [data-nl-del], [data-sb-delete], [data-cat-del], [data-act="reject"], [data-clear], [data-file-clear], [data-clear-image], [data-appicon-clear], [data-clear-img], .danger, .red) {
+  background: #fff !important; color: var(--adm-danger) !important; border-color: #F1B5BF !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm .btn:is([data-delete], [data-del], [data-nl-del], [data-sb-delete], [data-cat-del], [data-act="reject"], [data-clear], [data-file-clear], [data-clear-image], [data-appicon-clear], [data-clear-img], .danger, .red):hover {
+  background: var(--adm-danger) !important; color: #fff !important; border-color: var(--adm-danger) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm .btn:disabled { opacity: .5; }
+/* "you are here": pages in a section, switches and tabs inside a page */
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm :is(.adm-pill.on, .hub-tabs a.on, .seg button.on, [role="tab"][aria-selected="true"], .tabs button.on, .pill-tabs .on, button.on, a.on:not(.adm-tab)) {
+  background: var(--adm-ink) !important; color: #fff !important; border-color: var(--adm-ink) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm .adm-pill { background: #fff !important; border: 1px solid var(--adm-line) !important; color: var(--adm-ink) !important; }
+html:not(#x) body[data-page="admin"]:not(#sb):not(#sc) .adm .adm-pill.on .nav-count { background: #fff; color: var(--adm-ink); }
+@media (max-width: 640px) {
+  html:not(#x) body:not(#sb) .adm-console { margin: 10px -4px 18px; padding: 12px 10px 10px; border-radius: 18px; }
+}
+
+/* Paper draw (Draws & results, each round's "Enter the paper draw"). */
+html:not(#x) body:not(#sb) .dm-round-h .paper-open { margin-left: 4px; display: inline-flex; align-items: center; gap: 6px; }
+html:not(#x) body:not(#sb) .dm-round-h .paper-open svg { width: 16px; height: 16px; stroke: currentColor; fill: none; }
+.paper-box { border-bottom: 1px solid var(--line); background: #F6F8FB; }
+.paper { padding: 20px; display: grid; gap: 14px; }
+.paper-head h5 { margin: 0 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.paper-head p { margin: 0; color: var(--ink-muted); font-size: 14px; max-width: 70ch; }
+.paper-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.paper-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto minmax(0, 1fr) 36px; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line);
+  border-radius: 14px; background: #fff; }
+.paper-no { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--adm-ink, #15201B); color: #fff; font-size: 13px; font-weight: 800; }
+.paper-v { font-weight: 800; color: var(--ink-muted); }
+.paper-row select { width: 100%; min-width: 0; height: 40px; }
+.paper-row select.paper-dup { border-color: var(--adm-danger, #C8102E) !important; background: #FFF1F3 !important; }
+.paper-x { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink-muted); cursor: pointer; }
+.paper-x:hover { color: var(--adm-danger, #C8102E); border-color: var(--adm-danger, #C8102E); }
+.paper-byes { padding: 14px; border: 1px dashed var(--adm-line, #CBD2D9); border-radius: 14px; background: #fff; display: grid; gap: 10px; justify-items: start; }
+.paper-byes h6 { margin: 0; font-size: 15px; font-weight: 800; }
+.paper-byes h6 small { font-weight: 600; color: var(--ink-muted); }
+.paper-byelist { display: flex; flex-wrap: wrap; gap: 6px; }
+.paper-bye { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; font-weight: 600; cursor: pointer; background: #fff; }
+.paper-bye:has(input:checked) { background: #EEF7F1; border-color: #1F8A4C; color: #145C32; }
+.paper-ok { padding: 12px 14px; border-radius: 12px; background: #EEF7F1; color: #145C32; font-weight: 700; }
+.paper-bad { padding: 12px 14px; border-radius: 12px; background: #FFF6E5; color: #6B4000; box-shadow: inset 0 0 0 1px #F3D19A; }
+.paper-bad ul { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 640px) {
+  .paper { padding: 14px 10px; }
+  .paper-row { grid-template-columns: 26px minmax(0, 1fr) 30px; grid-template-areas: "n a x" "n b x"; row-gap: 6px; }
+  .paper-row .paper-no { grid-area: n; } .paper-row [data-pa="a"] { grid-area: a; } .paper-row [data-pa="b"] { grid-area: b; } .paper-row .paper-x { grid-area: x; } .paper-v { display: none; }
+}
+html:not(#x) body:not(#sb):not(#sc) .paper-row select.paper-dup { border: 2px solid var(--adm-danger, #C8102E) !important; background-color: #FFF1F3 !important; color: #8A0B20 !important; }
