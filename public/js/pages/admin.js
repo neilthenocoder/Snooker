@@ -263,6 +263,8 @@ export default async function admin(view, { params, user, query }) {
   const tab = (href, ico, label, on, id = null) => html`<a class="adm-tab ${on ? "on" : ""}" href="${href}" ${on ? html`aria-current="page"` : ""}>${icon(ico, 18)}<span>${label}</span>${id ? html`<span class="nav-count" data-count-sec="${id}" hidden></span>` : ""}</a>`;
 
   mount(view, html`<div class="wrap wide adm">
+    <div class="adm-console">
+    <p class="adm-console__label">${icon("shield", 15)}<span>Admin dashboard</span></p>
     <div class="adm-bar">
       <div class="adm-find">${icon("search", 18)}
         <input type="search" placeholder="Search the dashboard: a page, a setting, a player, a team, a match…" data-admin-find aria-label="Search the dashboard" autocomplete="off">
@@ -276,6 +278,7 @@ export default async function admin(view, { params, user, query }) {
       ${sections.map((s) => tab(`/admin/hub_${s.id}`, s.icon, s.label, cur?.id === s.id, s.id))}
       ${tab("/admin/hub_all", "grid", "Everything", hub === "all")}
     </nav>
+    </div>
     <div class="admin-crumbs"><button type="button" class="back-link admin-back" data-admin-back aria-label="Back to the previous screen">${backIcon}<span>Back</span></button>
     ${breadcrumb([["Home", "/"], ["Admin", "/admin"], ...(cur && !hub ? [[cur.label, `/admin/hub_${cur.id}`]] : []), [title]])}</div>
     <div class="adm-head"><div><h1>${title}</h1>${hub && cur ? html`<p class="adm-lede">${cur.blurb}</p>` : hub === "all" ? html`<p class="adm-lede">Every section of the dashboard and the pages inside it.</p>` : !hub && ITEM[section]?.[1] ? html`<p class="adm-lede">${ITEM[section][1]}</p>` : ""}</div>
