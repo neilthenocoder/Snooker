@@ -8,8 +8,8 @@
 //     The anon key is safe to publish: security is enforced by the
 //     row-level-security rules in supabase/schema.sql.
 
-export const SUPABASE_URL = "https://oxcwgeceuxkmuxwdyvby.supabase.co";
-export const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im94Y3dnZWNldXhrbXV4d2R5dmJ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3NjY1NzQsImV4cCI6MjEwNjM0MjU3NH0.XlkOPaUA98Y2swiAJeVWUidaa4LhMXy-BKYk-Ya0Hcw";
+export const SUPABASE_URL = "https://ztysibbnbrnsyddaqmtd.supabase.co";   // Round 129: the database moved to London (was the Tokyo project oxcwgeceuxkmuxwdyvby)
+export const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp0eXNpYmJuYnJuc3lkZGFxbXRkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0MDAzMDEsImV4cCI6MjExMjk3NjMwMX0.Aj8_tR5S5w-3bWLKoG_UxMNcYEfTD0u9xnpp_4PUbSs";
 
 export const SITE = {
   name: "St Blazey and District Snooker League",
