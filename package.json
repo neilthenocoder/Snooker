@@ -2,12 +2,16 @@
   "name": "st-blazey-snooker-league",
   "private": true,
   "type": "module",
-  "description": "St Blazey & District Snooker League website \u2014 static site on Netlify, data in Supabase.",
+  "description": "St Blazey & District Snooker League website — static site on Netlify, data in Supabase.",
   "scripts": {
     "start": "npx --yes serve -s public -l 8080",
-    "real-league": "node scripts/build-real-league.mjs"
+    "real-league": "node scripts/build-real-league.mjs",
+    "build": "node scripts/minify.mjs public"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
   }
 }

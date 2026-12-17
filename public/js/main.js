@@ -17,7 +17,7 @@ import { openSearch } from "./core/search.js";
 import { initSuggest } from "./core/suggest.js";
 import { footerLink } from "./core/terms.js";
 import { listItems } from "./core/list-field.js";
-import { table, invalidate, settings, nearbyMatches, subscribe, trackPageView, articles, liveMatches } from "./core/api.js";
+import { table, invalidate, settings, nearbyMatches, subscribe, trackPageView, articles, liveMatches, warmUp } from "./core/api.js";
 import { liveState } from "./core/rules.js";
 import { onTable } from "./core/live-score.js";
 import { notificationsOn, startNotifications, unreadNotices, setNoticeWatcher } from "./core/notify.js";
@@ -35,6 +35,9 @@ import { appMenu, sbmGo, sbmReset, wireAppMenu } from "./core/app-menu.js";
 import { maybeOnboard, applyPendingPicks, startOnboarding } from "./core/onboard.js";
 wireAppMenu();
 import { requestGuide } from "./core/guide.js";
+
+// Round 130 (speed): ask the database for everything the menu and the first page need, all at once, before anything is drawn.
+try { warmUp(location.pathname); } catch { /* the page asks for itself */ }
 
 // Every address of the website and the page that draws it: core/routes.js (the link checker uses the list too).
 
@@ -603,7 +606,8 @@ async function renderRoute({ quiet = false, keepPlace = false } = {}) {
     // Round 48: the home page itself is a logged-in person's My Snooker (pages/home.js draws it), so Home no longer
     // jumps to a separate page. /myteam still works for old links and bookmarks: it comes back here.
     document.body.classList.toggle("maintenance", !!site.maintenance_on && !user);
-    drawTicker(page === "home" && !(site.maintenance_on && !user));
+    // Round 130: the announcements bar is in place before the page is drawn, so the page doesn't jump down when it appears.
+    await drawTicker(page === "home" && !(site.maintenance_on && !user)).catch(() => {});
     if (site.maintenance_on && !user && page !== "login") return holdingPage(view, site);
     takeEditTarget(); takeSideContext();
     cleanup = await mod.default(view, { params, user, query: new URLSearchParams(location.search) });
@@ -646,7 +650,7 @@ async function renderRoute({ quiet = false, keepPlace = false } = {}) {
       if (!tried) { location.reload(); return; }
     }
     mount(view, html`<div class="wrap"><div class="notice error">Something went wrong: ${err.message}. <button type="button" class="link-btn" data-reload>Reload the page</button></div></div>`);
-  } finally { loaderOff(); window.sbdslStarted = true; }     // (the safety net in boot.js stands down)
+  } finally { loaderOff(); window.sbdslStarted = true; document.documentElement.classList.add("sb-started"); }   // sb-started: see index.html     // (the safety net in boot.js stands down)
 }
 
 /**

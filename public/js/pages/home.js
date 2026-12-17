@@ -84,14 +84,23 @@ const photo = (a, cls = "") => (pic(a) ? html`<img class="${cls}" src="${pic(a)}
 export default async function home(view, { user } = {}) {
   setTitle("");
   adminEdit("settings", null, { label: "Edit home page" });
+  // Round 130 (speed): everything the home page needs is asked for at the same time, instead of one thing after
+  // another. The match strip is drawn now as well (off the page), so it is complete when the page appears and
+  // nothing below it jumps down when it fills in.
+  const stripBox = Object.assign(document.createElement("div"), { className: "sb-strip__inner" });
+  stripBox.dataset.strip = "";
+  const stripP = mountLiveStrip(stripBox, user, { mode: "tabs", layout: "sb" });
+  stripP.catch(() => {});
+  const datesP = table("key_dates", "starts_on").catch(() => []);
+  const compDataP = currentCompetitions().catch(() => null);
   const [ctx, news, allComps, site] = await Promise.all([seasonContext(), articles(), competitionSummaries({ current: true }), settings()]);
   // Form: for player and team of the week, and (round 104) the Form card on the Everything page.
-  if (site.home_style === "full" || site.player_of_week_show || site.team_of_week_show || site.player_of_month_show || site.team_of_month_show) ctx.form = await loadForm(ctx).catch(() => null);
+  const formWanted = site.home_style === "full" || site.player_of_week_show || site.team_of_week_show || site.player_of_month_show || site.team_of_month_show;
+  const [form, dates, compData, stopStrip] = await Promise.all([formWanted ? loadForm(ctx).catch(() => null) : null, datesP, compDataP, stripP]);
+  if (formWanted) ctx.form = form;
   const today = todayUK();
-  const dates = await table("key_dates", "starts_on").catch(() => []);
   const entering = openForEntry(allComps.map((x) => x.c));
   const comps = allComps.filter(({ c }) => !c.season_id || c.season_id === ctx.season?.id);
-  const compData = await currentCompetitions().catch(() => null);
   view.classList.add("flush");
   const everything = site.home_style === "full";
   const sections = homeSections(site);
@@ -165,6 +174,24 @@ export default async function home(view, { user } = {}) {
     ${section(newsletterBox(site, user), "sb-section--tight sb-nlsec")}
     <div class="sb-home__end"></div>
     </div>`);
+
+  $("[data-strip]", view).replaceWith(stripBox);
+  // The full-width banner keeps its headline clear of the strip on top of its photo, however tall the strip is.
+  const fh = $(".sb-fh", view), stripEl = $(".sb-strip", view);
+  // Round 103 (Neil: "where is this white strip at the top?"): the photo is pulled up under the menu by exactly the
+  // menu's height (measured, not guessed), and the space above the strip grows to fit the tallest headline, so a long
+  // headline never slides up under the menu.
+  const hdr = $(".sb-header");
+  const fit = () => {
+    if (!fh) return;
+    if (stripEl) fh.style.setProperty("--fh-strip", `${stripEl.offsetHeight}px`);
+    if (hdr) fh.style.setProperty("--hdr-h", `${hdr.offsetHeight}px`);
+    const tallest = Math.max(0, ...$$(".sb-fh__inner", fh).map((b) => b.offsetHeight));
+    fh.style.setProperty("--fh-body", `${tallest}px`);
+  };
+  const ro = fh && "ResizeObserver" in window ? new ResizeObserver(fit) : null;
+  if (ro) { [stripEl, hdr, ...$$(".sb-fh__inner", fh)].filter(Boolean).forEach((el) => ro.observe(el)); }
+  fit();
 
   // The full-width banner: the menu sits on the photo (see-through) until the page scrolls.
   const root = document.documentElement;
@@ -266,24 +293,7 @@ export default async function home(view, { user } = {}) {
   const onResize = () => place(0, false);
   addEventListener("resize", onResize, { passive: true });
 
-  // The match strip, kept live.
-  const stopStrip = await mountLiveStrip($("[data-strip]", view), user, { mode: "tabs", layout: "sb" });
-  // The full-width banner keeps its headline clear of the strip on top of its photo, however tall the strip is.
-  const fh = $(".sb-fh", view), stripEl = $(".sb-strip", view);
-  // Round 103 (Neil: "where is this white strip at the top?"): the photo is pulled up under the menu by exactly the
-  // menu's height (measured, not guessed), and the space above the strip grows to fit the tallest headline, so a long
-  // headline never slides up under the menu.
-  const hdr = $(".sb-header");
-  const fit = () => {
-    if (!fh) return;
-    if (stripEl) fh.style.setProperty("--fh-strip", `${stripEl.offsetHeight}px`);
-    if (hdr) fh.style.setProperty("--hdr-h", `${hdr.offsetHeight}px`);
-    const tallest = Math.max(0, ...$$(".sb-fh__inner", fh).map((b) => b.offsetHeight));
-    fh.style.setProperty("--fh-body", `${tallest}px`);
-  };
-  const ro = fh && "ResizeObserver" in window ? new ResizeObserver(fit) : null;
-  if (ro) { [stripEl, hdr, ...$$(".sb-fh__inner", fh)].filter(Boolean).forEach((el) => ro.observe(el)); }
-  fit();
+  // The match strip, kept live (drawn at the start — see above — and put in place straight after the page).
 
   // The league switch on the table, and the cup filter: they change what shows in place.
   view.addEventListener("click", (e) => {

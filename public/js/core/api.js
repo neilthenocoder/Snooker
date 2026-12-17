@@ -72,20 +72,67 @@ export function loadSeason(seasonId) {
   const key = `season:${seasonId}`;
   if (!cache.has(key)) {
     cache.set(key, (async () => {
-      const [seasons, leagues, venues, teams, players, fixtures] = await Promise.all([
+      const [seasons, leagues, venues, teams, players, { fixtures, frames, breaks }, byes] = await Promise.all([
         table("seasons", "name"), table("leagues", "sort"), table("venues", "name"),
         table("teams", "name"), table("players", "full_name"),
         // No season yet (brand-new database): show everything else with no fixtures.
-        seasonId ? selectAll(() => db.from("fixtures").select("*").eq("season_id", seasonId).order("starts_at")) : [],
-      ]);
-      const ids = fixtures.map((f) => f.id);
-      const [frames, breaks, byes] = await Promise.all([selectIn("frames", "fixture_id", ids), selectIn("breaks", "fixture_id", ids),
+        seasonId ? seasonFixtures(seasonId) : { fixtures: [], frames: [], breaks: [] },
         // Bye weeks: shown in fixture lists only. (No table yet = schema.sql hasn't been re-run: carry on without them.)
-        seasonId ? selectAll(() => db.from("byes").select("*").eq("season_id", seasonId).order("bye_on")).catch(() => []) : []]);
+        seasonId ? selectAll(() => db.from("byes").select("*").eq("season_id", seasonId).order("bye_on")).catch(() => []) : [],
+      ]);
       return { season: seasons.find((s) => s.id === seasonId), seasons, leagues, venues, teams, players, fixtures, frames: withLegacyFrames(fixtures, frames), breaks, byes };
     })().catch((e) => { cache.delete(key); throw e; }));
   }
   return cache.get(key);
+}
+
+/**
+ * Round 130 (speed): a season's fixtures WITH their frames and breaks, in one request to the database (the frames
+ * and breaks come inside each fixture). It used to be the fixtures first, then — once they had arrived — the
+ * frames and breaks in batches of 100 fixtures: six or more requests, one after another, on every page.
+ * The demo database can't do this, and if the live one ever refuses it, the old way is used.
+ */
+async function seasonFixtures(seasonId) {
+  const oldWay = async () => {
+    const fixtures = await selectAll(() => db.from("fixtures").select("*").eq("season_id", seasonId).order("starts_at"));
+    const ids = fixtures.map((f) => f.id);
+    const [frames, breaks] = await Promise.all([selectIn("frames", "fixture_id", ids), selectIn("breaks", "fixture_id", ids)]);
+    return { fixtures, frames, breaks };
+  };
+  if (DEMO_MODE) return oldWay();
+  try {
+    const rows = await selectAll(() => db.from("fixtures").select("*, frames(*), breaks(*)").eq("season_id", seasonId).order("starts_at"));
+    return splitEmbedded(rows);
+  } catch { return oldWay(); }
+}
+/** Fixture rows that came with their frames (and breaks) inside them → plain fixtures, frames and breaks lists. */
+function splitEmbedded(rows) {
+  const fixtures = [], frames = [], breaks = [];
+  for (const { frames: fr, breaks: br, ...fx } of rows) {
+    fixtures.push(fx);
+    if (fr) frames.push(...fr);
+    if (br) breaks.push(...br);
+  }
+  frames.sort((a, b) => a.frame_no - b.frame_no);
+  return { fixtures, frames, breaks };
+}
+
+/**
+ * Round 130 (speed): ask for the things nearly every page needs straight away, all at the same time, before the
+ * menu and the page start asking for them one by one. Each answer is kept (see table()), so when the menu, the page
+ * and the side boxes ask, they get it at once. Nothing is drawn here and an error is ignored — the page will ask again.
+ */
+export function warmUp(path = "/") {
+  const quiet = (p) => Promise.resolve(p).catch(() => {});
+  for (const [name, order] of [["settings", "id"], ["seasons", "name"], ["leagues", "sort"], ["venues", "name"], ["teams", "name"],
+    ["players", "full_name"], ["competitions", "sort"], ["sponsors", "sort"], ["pages", "sort"]]) quiet(table(name, order));
+  quiet(articleList());
+  quiet(currentSeason().then((s) => s && loadSeason(s.id)));
+  if (path === "/" || path === "") {
+    quiet(table("announcements", "sort"));
+    quiet(table("key_dates", "starts_on"));
+    quiet(currentCompetitions());
+  }
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -390,7 +437,17 @@ export function listen(tables, onRow) {
 }
 
 /** Fixtures and competition matches within `hours` either side of now (for the LIVE button and scroller). */
-export async function nearbyMatches(hours = 36) {
+const nearbyCache = new Map();
+/** Round 130 (speed): the menu's LIVE button and the page ask for this at the same moment — they now share one answer (for 5 seconds). */
+export function nearbyMatches(hours = 36) {
+  const hit = nearbyCache.get(hours);
+  if (hit && Date.now() - hit.at < 5000) return hit.p;
+  const p = nearbyMatchesNow(hours);
+  nearbyCache.set(hours, { at: Date.now(), p });
+  p.catch(() => nearbyCache.delete(hours));
+  return p;
+}
+async function nearbyMatchesNow(hours) {
   const from = new Date(Date.now() - hours * 3600e3).toISOString(), to = new Date(Date.now() + hours * 3600e3).toISOString();
   const [fixtures, live, comps] = await Promise.all([
     selectAll(() => db.from("fixtures").select("*").gte("starts_at", from).lte("starts_at", to).order("starts_at")),
@@ -407,28 +464,32 @@ export async function nearbyMatches(hours = 36) {
  * Live matches, recent results and the next few coming up (league fixtures and competition matches).
  * `hours`: how far back results are fetched (Admin → Site settings → Live & upcoming strip; round 38).
  */
+// The fixture lists for the strip bring each fixture's frames with them (live site only — the demo database can't).
+const FX = DEMO_MODE ? "*" : "*, frames(*)";
 export async function upcomingMatches(limit = 12, hours = 48) {
   const since = new Date(Date.now() - 12 * 3600e3).toISOString();
   const back = new Date(Date.now() - Math.max(0, hours) * 3600e3).toISOString(), now = new Date().toISOString();
   const ahead = new Date(Date.now() + 7 * 864e5).toISOString();
   const [fixtures, live, recent, comps] = await Promise.all([
-    selectAll(() => db.from("fixtures").select("*").gte("starts_at", since).neq("status", "postponed").order("starts_at").limit(limit)),
-    selectAll(() => db.from("fixtures").select("*").eq("status", "in_progress")),
+    selectAll(() => db.from("fixtures").select(FX).gte("starts_at", since).neq("status", "postponed").order("starts_at").limit(limit)),
+    selectAll(() => db.from("fixtures").select(FX).eq("status", "in_progress")),
     // Round 38: league results from the last `hours` (submitted = waiting for approval, approved = completed).
-    hours > 0 ? selectAll(() => db.from("fixtures").select("*").gte("starts_at", back).lte("starts_at", now).in("status", ["submitted", "approved"]).order("starts_at", { ascending: false }).limit(30)) : [],
+    hours > 0 ? selectAll(() => db.from("fixtures").select(FX).gte("starts_at", back).lte("starts_at", now).in("status", ["submitted", "approved"]).order("starts_at", { ascending: false }).limit(30)) : [],
     // Round 76 (Rich: a postponed match played later — Luxulyan A v Bethel A, still dated 27th Oct — didn't show):
     // league results that went in during the last `hours`, whatever date the match has (result_at: schema.sql version 39).
-    hours > 0 ? selectAll(() => db.from("fixtures").select("*").gte("result_at", back).in("status", ["submitted", "approved"]).order("result_at", { ascending: false }).limit(30)).catch(() => []) : [],
+    hours > 0 ? selectAll(() => db.from("fixtures").select(FX).gte("result_at", back).in("status", ["submitted", "approved"]).order("result_at", { ascending: false }).limit(30)).catch(() => []) : [],
     selectAll(() => db.from("competition_matches").select("*").gte("starts_at", since).neq("status", "postponed").order("starts_at").limit(limit)),
     selectAll(() => db.from("competition_matches").select("*").eq("status", "in_progress")).catch(() => []),
     // Round 35: cup results that went in during the last `hours`, dated or not (result_at: schema.sql version 24).
     hours > 0 ? selectAll(() => db.from("competition_matches").select("*").gte("result_at", back).order("result_at", { ascending: false }).limit(30)).catch(() => []) : [],
     // Round 39 (Rich): postponed matches stay on the strip, labelled — from the results window up to a week ahead.
-    selectAll(() => db.from("fixtures").select("*").eq("status", "postponed").gte("starts_at", back).lte("starts_at", ahead).order("starts_at").limit(20)).catch(() => []),
+    selectAll(() => db.from("fixtures").select(FX).eq("status", "postponed").gte("starts_at", back).lte("starts_at", ahead).order("starts_at").limit(20)).catch(() => []),
     selectAll(() => db.from("competition_matches").select("*").eq("status", "postponed").gte("starts_at", back).lte("starts_at", ahead).order("starts_at").limit(20)).catch(() => []),
   ]).then(([f, l, r, rr, c, cl, cr, pf, pc]) => [f, l, [...new Map([...r, ...rr, ...pf].map((x) => [x.id, x])).values()], [...new Map([...cr, ...cl, ...c, ...pc].map((m) => [m.id, m])).values()]]);
   const all = [...new Map([...live, ...fixtures, ...recent].map((f) => [f.id, f])).values()];
-  const frames = await selectIn("frames", "fixture_id", all.map((f) => f.id));
+  // Round 130 (speed): on the live site the frames came inside the fixtures (FX below), so there is no second wait.
+  const frames = all.every((f) => Array.isArray(f.frames)) ? splitEmbedded(all).frames : await selectIn("frames", "fixture_id", all.map((f) => f.id));
+  for (const f of all) delete f.frames;
   return { fixtures: all, comps, frames: withLegacyFrames(all, frames) };
 }
 
