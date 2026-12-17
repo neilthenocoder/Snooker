@@ -807,6 +807,8 @@ document.addEventListener("change", (e) => {
   if (e.target.matches("[data-season-picker]")) navigate(`${location.pathname}?season=${e.target.value}`);
 });
 
+// Round 130b: the stylesheets are switched on by boot.js without holding up the loading screen — wait for them before drawing.
+await window.sbdslCss;
 await Promise.all([drawHeader(), drawFooter(), drawFind()]);
 // A reload, or arriving with the browser's back / forward buttons, also returns to the same place.
 try { restoring = ["reload", "back_forward"].includes(performance.getEntriesByType("navigation")[0]?.type); } catch { /* top of the page */ }

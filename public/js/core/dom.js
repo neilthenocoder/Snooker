@@ -19,7 +19,36 @@ export function html(strings, ...values) {
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-export function mount(el, content) { el.innerHTML = render(content); return el; }
+export function mount(el, content) { el.innerHTML = sizedImages(render(content)); return el; }
+
+// ── Round 130b (speed, phones): pictures at the size they are shown ─────────────────────────
+// Photos uploaded to the image library are stored full size (a news photo is often 1000 × 1000 pixels or more),
+// but most are shown far smaller — a Top stories thumbnail is about 130 pixels wide. Every picture from the
+// library is now offered to the browser in several widths, made by Netlify's image service (/.netlify/images —
+// allowed in netlify.toml → [images]); the browser picks the smallest one that is sharp on that screen, in a
+// modern format (WebP), and keeps it for a year (netlify/edge-functions/image-cache.js).
+// The page code doesn't change: `src` stays the original address, so anything that reads it still works.
+// Off Netlify (on your own computer, or the demo) pictures are shown exactly as before.
+const IMG_WIDTHS = [96, 160, 240, 360, 480, 720, 1080, 1600];
+const CDN_ON = typeof location !== "undefined" && location.protocol === "https:" && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
+const LIBRARY_IMG = /<img\b([^>]*?)\ssrc="(https:\/\/[a-z0-9]+\.supabase\.co\/storage\/v1\/object\/public\/[^"]+?)"([^>]*)>/g;
+const unesc = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+/** Netlify's image service address for a picture `w` pixels wide. */
+export const sizedUrl = (url, w) => `/.netlify/images?url=${encodeURIComponent(url)}&w=${w}`;
+function sizedImages(markup) {
+  if (!CDN_ON || !markup.includes("supabase.co/storage")) return markup;
+  return markup.replace(LIBRARY_IMG, (tag, before, src, after) => {
+    const url = unesc(src);
+    if (/\ssrcset=/.test(tag) || /\.(svg|gif)(\?|$)/i.test(url)) return tag;   // already sized, or a drawing / animation
+    // Previews in the edit forms are swapped to the new picture after an upload (img.src = …), which a srcset would block.
+    if (/image-preview|\sdata-[a-z-]*preview/.test(tag)) return tag;
+    const srcset = IMG_WIDTHS.map((w) => `${esc(sizedUrl(url, w))} ${w}w`).join(", ");
+    // A picture that loads as it scrolls into view: the browser measures it and picks the right width ("auto").
+    // Browsers that can't do that yet use the guess after the comma. The first, at-once pictures (the banner) are full width.
+    const sizes = /\sloading="lazy"/.test(tag) ? "auto, (max-width: 640px) 50vw, 400px" : "100vw";
+    return `<img${before} src="${src}" srcset="${srcset}" sizes="${sizes}"${after}>`;
+  });
+}
 
 /** Safe CSS url() for inline styles. */
 export const cssUrl = (u) => `url("${encodeURI(u).replace(/["'()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}")`;

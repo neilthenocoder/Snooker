@@ -9,6 +9,11 @@
   # Netlify still installs package.json dependencies for the functions (and esbuild for this step).
   command = "npm run build"
 
+# Round 130b (speed, phones): Netlify's image service may resize pictures from the league's Supabase storage
+# (js/core/dom.js asks for the size each picture is shown at). Only public pictures in Supabase storage are allowed.
+[images]
+  remote_images = ['https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/.*']
+
 # Every page (e.g. /team/bethel-a) is served by index.html; the JavaScript
 # router then shows the right page. Real files (CSS, JS, images) still win.
 [[redirects]]

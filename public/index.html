@@ -44,16 +44,25 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/iceberg-js@0.8.1/+esm">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet">
+  <!-- Round 130b (speed, phones): the font and the three stylesheets no longer hold up the first paint. The loading screen's
+       own few rules are written into this page (below), so it shows at once; the stylesheets are fetched straight away
+       (preload) and switched on by js/boot.js, and the website draws nothing until they have all arrived (main.js waits for
+       window.sbdslCss), so a page is never seen without its styles. media="print" is only how a stylesheet is told not to wait. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap">
+  <link data-css href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" media="print">
   <!-- The loading screen's few rules are here as well as in the stylesheet, so it is black from the very first moment. -->
-  <style>.boot{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center}.boot img{width:min(180px,42vw);max-height:42vh}.boot.off{display:none}.boot-help{position:absolute;left:50%;bottom:12vh;transform:translateX(-50%);width:min(420px,88vw);display:grid;gap:10px;text-align:center;color:#fff;font:15px/1.45 system-ui,sans-serif}.boot-help p{margin:0 0 4px}.boot-help button{padding:13px 16px;border:0;background:#F1002A;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;border-radius:999px}.boot-help button+button{background:#2a2a2a}.boot-help small{color:#bbb;font-size:12.5px}
+  <style>.boot{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center}.boot img{width:min(180px,42vw);height:auto;max-height:42vh}.boot.off{display:none}.boot-help{position:absolute;left:50%;bottom:12vh;transform:translateX(-50%);width:min(420px,88vw);display:grid;gap:10px;text-align:center;color:#fff;font:15px/1.45 system-ui,sans-serif}.boot-help p{margin:0 0 4px}.boot-help button{padding:13px 16px;border:0;background:#F1002A;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;border-radius:999px}.boot-help button+button{background:#2a2a2a}.boot-help small{color:#bbb;font-size:12.5px}
     /* Round 130: until the first page is drawn, the footer waits and the page area fills the screen — so the footer never shows
        at the top and then jumps away when the page appears. (main.js adds sb-started.) */
     html:not(.sb-started) #site-footer{display:none}html:not(.sb-started) #shell{min-height:100vh;visibility:hidden}</style>
-  <link rel="stylesheet" href="/css/style.css">
+  <link rel="preload" as="style" href="/css/style.css">
+  <link rel="preload" as="style" href="/css/tokens.css">
+  <link rel="preload" as="style" href="/css/sb.css">
+  <link data-css rel="stylesheet" href="/css/style.css" media="print">
   <!-- The St Blazey design system: its tokens (light and dark), its components (sb-…) and the bridge that dresses the older pages in it. -->
-  <link rel="stylesheet" href="/css/tokens.css">
-  <link rel="stylesheet" href="/css/sb.css">
+  <link data-css rel="stylesheet" href="/css/tokens.css" media="print">
+  <link data-css rel="stylesheet" href="/css/sb.css" media="print">
+  <noscript><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/tokens.css"><link rel="stylesheet" href="/css/sb.css"></noscript>
   <!--modulepreload: written by scripts/modulepreload.mjs — do not edit by hand-->
   <link rel="modulepreload" href="/js/config.js">
   <link rel="modulepreload" href="/js/core/ads.js">
@@ -105,7 +114,7 @@
 <body>
   <!-- Loading screen: black, with the logo pulsing, until the page is ready.
        (The logo and colours chosen under Admin → Branding are remembered in the browser, so they show at once.) -->
-  <div id="boot" class="boot" role="status" aria-label="Loading"><img alt="" hidden></div>
+  <div id="boot" class="boot" role="status" aria-label="Loading"><img alt="" width="180" height="180" hidden></div>
   <script src="/js/boot.js"></script>
   <div id="ticker"></div>
   <div id="site-header"></div>

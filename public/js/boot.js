@@ -16,6 +16,20 @@ try {
   if (b.loader) { var img = boot.querySelector("img"); img.src = b.loader; img.hidden = false; }
 } catch (e) {}
 
+// Round 130b (speed, phones): switch on the stylesheets index.html fetched without waiting for them (media="print"),
+// and let main.js know when they have all arrived — it waits for this before drawing anything, so no page is ever
+// shown without its styles. If one is very slow or fails, the website carries on after 10 seconds rather than hang.
+window.sbdslCss = new Promise(function (done) {
+  var links = [].slice.call(document.querySelectorAll("link[data-css]")), left = links.length;
+  if (!left) return done();
+  function one() { if (--left === 0) done(); }
+  links.forEach(function (l) {
+    if (l.sheet) one(); else { l.addEventListener("load", one); l.addEventListener("error", one); }
+    l.media = "all";
+  });
+  setTimeout(done, 10000);
+});
+
 // Round 116 (speed): open the connection to the database straight away (its address is remembered from the last
 // visit), so the first question the page asks does not wait for a new connection to be set up.
 try {
