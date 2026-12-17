@@ -43,10 +43,13 @@ function sizedImages(markup) {
     // Previews in the edit forms are swapped to the new picture after an upload (img.src = …), which a srcset would block.
     if (/image-preview|\sdata-[a-z-]*preview/.test(tag)) return tag;
     const srcset = IMG_WIDTHS.map((w) => `${esc(sizedUrl(url, w))} ${w}w`).join(", ");
-    // A picture that loads as it scrolls into view: the browser measures it and picks the right width ("auto").
-    // Browsers that can't do that yet use the guess after the comma. The first, at-once pictures (the banner) are full width.
-    const sizes = /\sloading="lazy"/.test(tag) ? "auto, (max-width: 640px) 50vw, 400px" : "100vw";
-    return `<img${before} src="${src}" srcset="${srcset}" sizes="${sizes}"${after}>`;
+    // The banner photo (marked fetchpriority="high") fills the screen's width and is fetched at once.
+    if (/\sfetchpriority="high"/.test(tag)) return `<img${before} src="${src}" srcset="${srcset}" sizes="100vw"${after}>`;
+    // Every other picture loads once it is laid out ("lazy" — a picture on screen still shows straight away), so the
+    // browser can measure it and pick the right width ("auto"); a team badge 40 pixels wide gets the 96-pixel version.
+    // Browsers that can't do "auto" yet use the guess after the comma.
+    const lazy = /\sloading="/.test(tag) ? "" : ' loading="lazy"';
+    return `<img${before} src="${src}" srcset="${srcset}" sizes="auto, (max-width: 640px) 50vw, 400px"${lazy}${after}>`;
   });
 }
 

@@ -315,7 +315,7 @@ function heroLead(slides, site = {}) {
   return html`<div class="sb-hero__lead sb-hero__frame" data-hero>
     <div class="sb-hero__track" data-track>
       ${slides.map((a, i) => html`<a class="sb-hero__slide" data-slide href="${urls.article(a)}" aria-hidden="${String(i !== 0)}">
-        ${pic(a) || site.hero_image_url ? html`<img src="${pic(a) || site.hero_image_url}" alt="" ${i ? html`loading="lazy"` : ""}>` : html`<span class="sb-hero__ph" aria-hidden="true" style="${site.hero_bg ? `background:${site.hero_bg}` : ""}"></span>`}
+        ${pic(a) || site.hero_image_url ? html`<img src="${pic(a) || site.hero_image_url}" alt="" ${i ? html`loading="lazy"` : html`fetchpriority="high"`}>` : html`<span class="sb-hero__ph" aria-hidden="true" style="${site.hero_bg ? `background:${site.hero_bg}` : ""}"></span>`}
         <span class="sb-hero__body">
           <span class="sb-hero__tags">${a.category ? html`<span class="sb-tag">${a.category}</span>` : ""}<span class="sb-tag sb-tag--glass">${fmtAgo(a.published_at)}</span></span>
           ${i === 0 ? html`<h1 class="sb-hero__title">${a.title}</h1>` : html`<h2 class="sb-hero__title">${a.title}</h2>`}
@@ -362,7 +362,7 @@ function heroSplit(slides, site = {}) {
   return html`<div class="sb-hs" data-hero>
     <div class="sb-hs__track" data-track>
       ${slides.map((a, i) => html`<a class="sb-hs__slide" data-slide href="${urls.article(a)}" aria-hidden="${String(i !== 0)}">
-        <span class="sb-hs__pic">${pic(a) || site.hero_image_url ? html`<img src="${pic(a) || site.hero_image_url}" alt="" ${i ? html`loading="lazy"` : ""}>` : html`<span class="sb-hero__ph" aria-hidden="true"></span>`}</span>
+        <span class="sb-hs__pic">${pic(a) || site.hero_image_url ? html`<img src="${pic(a) || site.hero_image_url}" alt="" ${i ? html`loading="lazy"` : html`fetchpriority="high"`}>` : html`<span class="sb-hero__ph" aria-hidden="true"></span>`}</span>
         <span class="sb-hs__text">
           <span class="sb-hero__tags">${a.category ? html`<span class="sb-tag">${a.category}</span>` : ""}<span class="sb-tag sb-tag--glass">${fmtAgo(a.published_at)}</span></span>
           ${i === 0 ? html`<h1 class="sb-hs__title">${a.title}</h1>` : html`<h2 class="sb-hs__title">${a.title}</h2>`}
