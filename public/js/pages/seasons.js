@@ -9,7 +9,7 @@
 import { html, mount, fmtDate } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
 import { table } from "../core/api.js";
-import { breadcrumb, panel, dataTable, playerLink, teamLink, urls, seasonShort, breaksPanel, leagueMarks, topPoints, seasonTitle } from "../core/components.js";
+import { breadcrumb, panel, dataTable, playerLink, teamLink, urls, seasonShort, breaksPanel, leagueMarks, topPoints, seasonTitle, rankMoves } from "../core/components.js";
 import { RULES_TEXT } from "../core/rules.js";
 import { setTitle, adminEdit, sideContext } from "../core/router.js";
 import notFound from "./not-found.js";
@@ -49,8 +49,10 @@ function list(view, all, current) {
   mount(view, html`<div class="wrap">
     ${crumbs(["Seasons"])}
     <h1>Seasons</h1>
-    ${all.length ? html`<div class="cards season-cards">${[...all].reverse().map((s) => html`<a class="tile season-tile" href="${urls.season(s)}">
-      <h4>${s.name}</h4><span class="tile-go">View the season</span>${s.id === current?.id ? html`<p><span class="status in_progress">This season</span></p>` : ""}</a>`)}</div>`
+    ${/* Round 131 (Rich: "can we have buttons to season wrapped on them as well please"): two buttons on every season. */ ""}
+    ${all.length ? html`<div class="cards season-cards">${[...all].reverse().map((s) => html`<div class="tile season-tile season-tile--two">
+      <h4>${s.name}${s.id === current?.id ? html` <span class="cst is-in">This season</span>` : ""}</h4>
+      <div class="season-btns"><a class="btn small" href="${urls.season(s)}">View the season</a><a class="btn small ghost" href="/wrapped?season=${s.id}">Season wrapped</a></div></div>`)}</div>`
       : html`<div class="empty box">No seasons yet.</div>`}
     <a class="btn-bar" href="/archive">Season archive &amp; roll of honour: champions, top players and highest breaks</a>
   </div>`);
@@ -70,6 +72,7 @@ function hub(view, ctx, season, current) {
     ...(season.id === current?.id ? [["Handicaps", "Every player's handicap, team by team", "/handicaps"]] : []),
     ["League Tables", "Who is top, and by how much", urls.season(season, "league-tables")],
     ["Rankings", "The players' ranking points", urls.season(season, "rankings")],
+    ["Season wrapped", `${season.name} in numbers: the best runs, breaks and players`, `/wrapped${q}`],
   ];
   mount(view, html`<div class="wrap">
     ${crumbs(["Seasons", "/seasons"], [title])}
@@ -111,11 +114,11 @@ const more = (ctx, season, section, league) => html`<div class="btn-row season-m
 
 // ── a league's player rankings ──────────────────────────────────
 function rankings(view, ctx, season, league) {
-  const rows = ctx.rankings(league.id);
+  const rows = ctx.rankings(league.id), mv = rankMoves(ctx, league);
   mount(view, html`<div class="wrap stack">
     ${head(ctx, season, "rankings", league)}
-    ${panel(league.name, dataTable([
-      { label: "Rank", cell: (r) => r.pos, cls: "num" },
+    ${panel(league.name, html`${dataTable([
+      { label: "Rank", cell: (r) => html`<span class="lt-pos"><b class="lt-circ">${r.pos}</b>${mv.move(r)}</span>`, cls: "num" },
       { label: "Player", cell: (r) => playerLink(r.player) },
       { label: "Team", cell: (r) => teamLink(ctx.team.get(r.player.team_id)), cls: "hide-sm" },
       { label: "Position", cell: (r) => r.player.position, cls: "hide-sm" },
@@ -124,7 +127,7 @@ function rankings(view, ctx, season, league) {
       { label: "Lost", cell: (r) => r.lost, cls: "num hide-sm" },
       { label: "Break pts", cell: (r) => r.breakPts || "–", cls: "num hide-sm" },
       { label: "Points", cell: (r) => topPoints(r, rows[0]), cls: "num strong" },
-    ], rows, { highlight: (r) => r === rows[0], empty: "No frames played yet.", phoneLimit: 10, more: "players" }))}
+    ], rows, { highlight: (r) => r === rows[0], empty: "No frames played yet.", phoneLimit: 10, more: "players" })}${rows.length ? mv.key : ""}`)}
     <p class="muted">${RULES_TEXT} A player appears here once they have played a frame.</p>
     ${more(ctx, season, "rankings", league)}
   </div>`);

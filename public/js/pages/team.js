@@ -1,7 +1,7 @@
 import { pastWinners, honoursOf, honoursPanel } from "../core/past-winners.js";
 import { html, mount, fmtDate } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
-import { breadcrumb, fixturesTable, urls, seasonPicker, seasonShort, badge, avatar, dataTable, playerLink, breakTag, topPoints, leagueTablePanel } from "../core/components.js";
+import { breadcrumb, fixturesTable, urls, seasonPicker, seasonShort, badge, avatar, dataTable, playerLink, breakTag, topPoints, leagueTablePanel, rankMoves } from "../core/components.js";
 import { articles, settings } from "../core/api.js";
 import { profileHero, heroLook, profileTabs, statTiles, profileSection, nextMatch, teamForm as teamFormBlock, matesGrid, newsRail, teamNewsOf, wireProfile } from "../core/profile.js";
 import { followButton } from "../core/my-snooker.js";
@@ -92,7 +92,7 @@ export default async function team(view, { params, query, user }) {
 
     ${league ? html`<section class="pp-sec" id="rankings"><div class="pp-sec__head"><h2>In the rankings</h2><a class="sb-pill-link" href="${urls.season(ctx.season, "rankings", league)}">Full rankings</a></div>
       <div class="pp-card pp-tablecard">${dataTable([
-        { label: "Pos", cell: (r) => html`<span class="lt-pos"><b class="lt-circ">${r.pos}</b></span>`, cls: "num" },
+        { label: "Pos", cell: (r) => html`<span class="lt-pos"><b class="lt-circ">${r.pos}</b>${rankMoves(ctx, league).move(r)}</span>`, cls: "num" },
         { label: "Player", cell: (r) => playerLink(r.player) },
         { label: "Played", cell: (r) => r.played, cls: "num" },
         { label: "Won", cell: (r) => r.won, cls: "num" },

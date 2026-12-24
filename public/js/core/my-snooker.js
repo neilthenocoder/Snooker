@@ -13,7 +13,7 @@ import { deadlineWarnings, deadlineList } from "./comp-deadlines.js";
 import { myPrefs, mySnookerOn, refreshUser } from "./auth.js";
 import { buildBracket, isEntry, roundName, compScoreText, entryPlayers } from "./bracket.js";
 import { answered } from "./cueview.js";
-import { panel, dataTable, leagueTablePanel, playerLink, handicapTag, urls, badge, avatar, resultText, articleThumb, picture, outcomeTag, topPoints, breakTag, liveSoonTag } from "./components.js";
+import { panel, dataTable, leagueTablePanel, playerLink, handicapTag, urls, badge, avatar, resultText, articleThumb, picture, outcomeTag, topPoints, breakTag, liveSoonTag, rankMoves } from "./components.js";
 import { refreshShell } from "./router.js";
 import { loadForm, formBadge, formChips } from "./form.js";
 
@@ -270,9 +270,12 @@ function view(user, { ctx, news, comps, site = {}, form: formData = null }, pref
       const rows = all.filter((r, i) => i < topN || squadIds.has(r.player.id) || followIds.has(r.player.id)).slice(0, home ? 8 : 20);
       // Round 116 (Rich: "this needs to be the same styling as on the homepage"): the home page's list — the place in a
       // circle, the photo, the name and the points, the leader on green; your own players picked out.
+      // Round 131 (Rich: "victory rankings doesn't look right"): the top eight, then — under a line of their own that says
+      // why the numbers jump — your players further down; the arrows as on the league table.
       const mineRow = (r) => r !== top && (squadIds.has(r.player.id) || followIds.has(r.player.id));
-      return panel(`${league.short_name || league.name} rankings`, rows.length ? html`<ol class="sb-rank__list ms-ranklist">${rows.map((r) => html`<li class="${r === top ? "is-first" : ""} ${mineRow(r) ? "is-mine" : ""}"><a href="${urls.player(r.player)}">
-          <span class="sb-rank__pos">${r.pos}</span>${avatar(r.player, "avatar sb-rank__face")}<span class="sb-rank__name">${r.player.full_name}</span><b class="sb-num">${r.pts}</b></a></li>`)}</ol>` : html`<div class="empty">No frames played yet.</div>`,
+      const mv = rankMoves(ctx, league), firstLower = rows.find((r, i) => i > 0 && all.indexOf(r) > all.indexOf(rows[i - 1]) + 1);
+      return panel(`${league.short_name || league.name} rankings`, rows.length ? html`<ol class="sb-rank__list ms-ranklist">${rows.map((r) => html`${r === firstLower ? html`<li class="ms-rank-gap">${team.name}${followed.length ? " and players you follow" : ""}, further down</li>` : ""}<li class="${r === top ? "is-first" : ""} ${mineRow(r) ? "is-mine" : ""}"><a href="${urls.player(r.player)}">
+          <span class="sb-rank__pos">${r.pos}</span>${mv.move(r)}${avatar(r.player, "avatar sb-rank__face")}<span class="sb-rank__name">${r.player.full_name}</span><b class="sb-num">${r.pts}</b></a></li>`)}</ol>` : html`<div class="empty">No frames played yet.</div>`,
       { foot: { href: urls.season(ctx.season, "rankings", league), label: "The full rankings" } }); },
     cueviews: () => (cvPeople.length ? panel("CueViews", html`<div class="ms-news-list">${cvPeople.slice(0, home ? 3 : 6).map((p) => html`<a class="ms-news" href="${urls.player(p)}#cueview">
         ${avatar(p, "ms-news-pic round")}<span><small>${ctx.team.get(p.team_id)?.name ?? ""}</small><strong>${p.full_name}</strong></span></a>`)}</div>`) : ""),

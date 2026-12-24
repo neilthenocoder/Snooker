@@ -57,12 +57,21 @@ export async function seasonContext(seasonId) {
       leagueTable(ctx.teamsIn(leagueId), ctx.fixturesIn(leagueId), framesByFixture)),
     // The table as it stood before the latest week that has a result: what the "moved since last week"
     // arrows are measured against. A week runs Monday to Sunday (UK). Null in the first week of results.
-    previousStandings: (leagueId) => once(`pv:${leagueId}`, () => {
+    fixturesBeforeLastWeek: (leagueId) => once(`fb:${leagueId}`, () => {
       const fx = ctx.fixturesIn(leagueId), counted = fx.filter(isCounted);
       if (!counted.length) return null;
       const monday = weekStart(counted.reduce((latest, f) => (f.starts_at > latest ? f.starts_at : latest), ""));
       const before = fx.filter((f) => ukDay(f.starts_at) < monday);
-      return before.some(isCounted) ? leagueTable(ctx.teamsIn(leagueId), before, framesByFixture) : null;
+      return before.some(isCounted) ? before : null;
+    }),
+    previousStandings: (leagueId) => once(`pv:${leagueId}`, () => {
+      const before = ctx.fixturesBeforeLastWeek(leagueId);
+      return before ? leagueTable(ctx.teamsIn(leagueId), before, framesByFixture) : null;
+    }),
+    // Round 131: the player rankings as they stood then, for the same arrows.
+    previousRankings: (leagueId) => once(`pr:${leagueId}`, () => {
+      const before = ctx.fixturesBeforeLastWeek(leagueId);
+      return before ? playerRankings(ctx.playersIn(leagueId), before, framesByFixture, raw.breaks) : null;
     }),
     rankings: (leagueId) => once(`rk:${leagueId}`, () =>
       playerRankings(ctx.playersIn(leagueId), ctx.fixturesIn(leagueId), framesByFixture, raw.breaks)),

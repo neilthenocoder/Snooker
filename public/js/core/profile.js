@@ -149,7 +149,8 @@ export function wireProfile(view) {
       const target = view.querySelector(jump.getAttribute("href"));
       if (!target) return;
       e.preventDefault(); e.stopPropagation();
-      const top = target.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 64) - 14;
+      const top = target.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 64) - 14
+        - (getComputedStyle(jump.parentElement).position === "sticky" ? jump.parentElement.offsetHeight : 0);
       scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
       history.replaceState(history.state, "", jump.getAttribute("href"));
     }

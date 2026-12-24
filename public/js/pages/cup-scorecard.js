@@ -142,7 +142,7 @@ export default async function cupScorecard(view, { params, user }) {
     async onSave(frames, breaks, action) {
       if (action === "view") return navigate(`/cup-match/${match.no ?? match.id}`);
       await saveCompScorecard(match.id, frames.map(fromEditor), breaks, action === "finish");
-      if (action === "finish") navigate(canManage(user, "competitions") ? `/admin/draws?c=${c.id}` : urls.competition(c));
+      if (action === "finish") navigate(canManage(user, "competitions") ? `/admin/draws?c=${c.id}#cm-${match.id}` : urls.competition(c));
     },
   });
   return editor.destroy;

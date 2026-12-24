@@ -2,7 +2,7 @@
 // standings. The logic (who plays whom, who won) lives in bracket.js.
 import { html, fmtDate, fmtTime } from "./dom.js";
 import { roundName, isEntry, EMPTY, competitionStandings, walkoverSide, sideScore, placeLabel, isPrelimRound } from "./bracket.js";
-import { dataTable, urls } from "./components.js";
+import { dataTable, urls, standingTag } from "./components.js";
 
 const MATCH_HEIGHT = 102; // px per first-round match; later rounds share the same height
 
@@ -127,7 +127,7 @@ export function standingsTable(b) {
   return dataTable([
     { label: "", cell: (r, i) => i + 1, cls: "num" },
     { label: "Entrant", cell: (r) => { const href = entryHref(r.entry); return href ? html`<a class="strong" href="${href}">${r.entry.name}</a>` : html`<span class="strong">${r.entry.name}</span>`; } },
-    { label: "Status", cell: (r) => html`<span class="status plain ${r.status === "Winner" ? "approved" : r.alive ? "submitted" : ""}">${r.status}</span>` },
+    { label: "Status", cell: (r) => standingTag(r) },
     { label: "W", cell: (r) => r.w, cls: "num" },
     { label: "L", cell: (r) => r.l, cls: "num" },
     { label: "F", cell: (r) => r.f, cls: "num" },

@@ -3,10 +3,11 @@ import { seasonContext, sideBoxData } from "../core/context.js";
 import { articles, fullArticle, isLive, articleStatus, mediaMeta } from "../core/api.js";
 import { getUser, isMaster, canManage } from "../core/auth.js";
 import { addDays } from "../core/schedule.js";
-import { breadcrumb, panel, dataTable, quoteBox, playerLink, teamLink, leagueTablePanel, urls, cueviewSection, gallery, newsStrip, videoEmbed, shareBar, readTime, categoriesOf, tagsOf, breakTag } from "../core/components.js";
+import { breadcrumb, panel, dataTable, quoteBox, playerLink, teamLink, leagueTablePanel, urls, cueviewSection, gallery, newsStrip, videoEmbed, shareButton, readTime, categoriesOf, tagsOf, breakTag } from "../core/components.js";
 import { SITE } from "../config.js";
 import { articleCueview } from "../core/cueview.js";
 import { setTitle, adminEdit } from "../core/router.js";
+import { profileTabs, wireProfile } from "../core/profile.js";
 import notFound from "./not-found.js";
 
 // Round 116 — Preview: Admin → News → "Preview" keeps the form as it stands (saved or not) in this browser and opens
@@ -63,6 +64,31 @@ export default async function article(view, { params, query }) {
 
   // Round 118: the caption typed for the main picture in the image library (Admin → Image library → Details).
   const picMeta = a.image_url ? (await mediaMeta([a.image_url]))[a.image_url] : null;
+  // Round 131 (Rich: "a lot of scrolling to do on this page to see anything"): the extras under the article, each kind in
+  // one place — every league's breaks together, then the results, then the tables — so the mini menu can jump to each.
+  // A league with nothing that week is left out; if none has anything, one line says so.
+  const weekFixtures = (lg) => ctx.fixturesIn(lg.id).filter((f) => inWeek(f.starts_at) && ctx.hasResult(f));
+  const weekBreaks = (lg) => ctx.breaksIn(lg.id).filter((b) => b.fixture && inWeek(b.fixture.starts_at));
+  const perLeague = (title, rowsOf, draw, none) => { const some = roundLeagues.map((lg) => [lg, rowsOf(lg)]).filter(([, rows]) => rows.length);
+    return some.length ? some.map(([lg, rows]) => draw(lg, rows)) : panel(title, html`<div class="empty">${none}</div>`); };
+  const cueQs = articleCueview(a).filter((q) => q.key !== "hand");
+  const extras = [
+    cueQs.length ? ["cueview-part", "CueView", cueviewSection(a.cueview_name || a.title, cueQs)] : null,
+    a.show_breaks && roundLeagues.length ? ["breaks", "Breaks", perLeague("Top breaks of the week", weekBreaks, (lg, rows) => panel(`Top breaks of the week — ${lg.name}`, dataTable([
+      { label: "Player", cell: (b) => playerLink(b.player) },
+      { label: "Team", cell: (b) => teamLink(ctx.team.get(b.player?.team_id)), cls: "hide-sm" },
+      { label: "Date", cell: (b) => html`<a href="${urls.match(b.fixture)}">${fmtDate(b.fixture.starts_at)}</a>` },
+      { label: "Break", cell: (b) => breakTag(b.value), cls: "num strong" },
+    ], rows.slice(0, 10))), "No breaks of 30 or more recorded that week.")] : null,
+    a.show_results && roundLeagues.length ? ["results", "Results", perLeague("Team results", weekFixtures, (lg, rows) => panel(`Team results${many ? ` — ${lg.name}` : ""} — week ending ${fmtDate(weekEnd)}`, dataTable([
+      { label: "Home", cell: (f) => teamLink(ctx.team.get(f.home_team_id)) },
+      { label: "Score", cell: (f) => { const sc = ctx.scoreOf(f); return html`<a class="res-score done" href="${urls.match(f)}">${sc.home} - ${sc.away}</a>`; }, cls: "num" },
+      { label: "Away", cell: (f) => teamLink(ctx.team.get(f.away_team_id)) },
+    ], rows)), `No results in the week ending ${fmtDate(weekEnd)}.`)] : null,
+    a.show_standings && roundLeagues.length ? ["tables", many ? "Tables" : "Table", roundLeagues.map((lg) => leagueTablePanel(ctx, lg))] : null,
+    photoMatches.length ? ["photos", "Photos", html`<div class="mn-week"><h3>Match night photos</h3>
+      ${photoMatches.map((f) => html`<div class="mn-match"><a href="${urls.match(f)}">${ctx.team.get(f.home_team_id)?.name} v ${ctx.team.get(f.away_team_id)?.name}</a>${gallery(f.gallery)}</div>`)}</div>`] : null,
+  ].filter(Boolean);
   mount(view, html`
     ${preview ? html`<div class="notice art-preview art-preview--${unsaved ? "unsaved" : articleStatus(a)}">${unsaved ? html`<b>Preview.</b> This is how the article will look with the changes in the form — they are not saved yet. Go back to the dashboard tab and press Save to keep them.`
       : articleStatus(a) === "scheduled" ? html`<b>Scheduled.</b> This article goes on the website by itself on ${fmtDate(a.publish_at)} at ${fmtTime(a.publish_at)}. Until then only the league's officers can see this page.`
@@ -78,37 +104,32 @@ export default async function article(view, { params, query }) {
     <div class="wrap art-wrap">
       <div class="art-bar">
         <p class="art-by"><span>By: <b>${author}</b></span><span>Date: <b><time datetime="${String(a.published_at).slice(0, 10)}">${longDate}</time></b></span><span>${readTime(a)} min read</span></p>
-        ${shareBar(a.title, urls.article(a))}
       </div>
-      <article class="art-body">
+      ${/* Round 131 (Rich: "news articles should have a mini menu"): it stays under the menu bar as the page scrolls. */ ""}
+      ${extras.length || related.length ? profileTabs([["Article", "#article"], ...extras.map(([id, label]) => [label, `#${id}`]), related.length ? ["Related news", "#related"] : null]) : ""}
+      <article class="art-body" id="article">
         ${a.lead ? html`<p class="lead">${a.lead}</p>` : ""}
         ${bodyWithQuote(a, video)}
       </article>
       <div class="stack art-extra">
-        ${cueviewSection(a.cueview_name || a.title, articleCueview(a).filter((q) => q.key !== "hand"))}
-        ${roundLeagues.map((lg) => {
-          const weekFixtures = ctx.fixturesIn(lg.id).filter((f) => inWeek(f.starts_at) && ctx.hasResult(f));
-          const weekBreaks = ctx.breaksIn(lg.id).filter((b) => b.fixture && inWeek(b.fixture.starts_at));
-          return html`${many ? html`<h3 class="art-league">${lg.name}</h3>` : ""}
-          ${a.show_breaks ? panel(`Top breaks of the week — ${lg.name}`, dataTable([
-            { label: "Player", cell: (b) => playerLink(b.player) },
-            { label: "Team", cell: (b) => teamLink(ctx.team.get(b.player?.team_id)), cls: "hide-sm" },
-            { label: "Date", cell: (b) => html`<a href="${urls.match(b.fixture)}">${fmtDate(b.fixture.starts_at)}</a>` },
-            { label: "Break", cell: (b) => breakTag(b.value), cls: "num strong" },
-          ], weekBreaks.slice(0, 10), { empty: "No breaks recorded that week." })) : ""}
-          ${a.show_results ? panel(`Team results${many ? ` — ${lg.name}` : ""} — week ending ${fmtDate(weekEnd)}`, dataTable([
-            { label: "Home", cell: (f) => teamLink(ctx.team.get(f.home_team_id)) },
-            { label: "Score", cell: (f) => { const sc = ctx.scoreOf(f); return html`<a class="res-score done" href="${urls.match(f)}">${sc.home} - ${sc.away}</a>`; }, cls: "num" },
-            { label: "Away", cell: (f) => teamLink(ctx.team.get(f.away_team_id)) },
-          ], weekFixtures, { empty: "No results that week." })) : ""}
-          ${a.show_standings ? leagueTablePanel(ctx, lg) : ""}`; })}
-        ${photoMatches.length ? html`<div class="mn-week"><h3>Match night photos</h3>
-          ${photoMatches.map((f) => html`<div class="mn-match"><a href="${urls.match(f)}">${ctx.team.get(f.home_team_id)?.name} v ${ctx.team.get(f.away_team_id)?.name}</a>${gallery(f.gallery)}</div>`)}</div>` : ""}
+        ${extras.map(([id, , body]) => html`<section class="stack art-part" id="${id}">${body}</section>`)}
         ${tagsOf(a).length ? html`<ul class="art-tags" aria-label="Hashtags">${tagsOf(a).map((t) => html`<li><a href="/news?tag=${encodeURIComponent(t)}">#${t}</a></li>`)}</ul>` : ""}
-        <div class="art-foot">${shareBar(a.title, urls.article(a))}<a class="btn ghost" href="/news">More news</a></div>
+        <div class="art-foot">${shareButton}<a class="btn ghost" href="/news">More news</a></div>
       </div>
     </div>
-    ${newsStrip("Related news", related)}`);
+    <div id="related">${newsStrip("Related news", related)}</div>`);
+  wireProfile(view);
+  // The mini menu marks the part being read.
+  const links = [...view.querySelectorAll(".art-wrap > .pp-tabs a")], parts = links.map((l) => view.querySelector(l.getAttribute("href")));
+  if (!links.length) return;
+  const mark = () => {
+    const line = (links[0].parentElement.getBoundingClientRect().bottom || 0) + 60;
+    let at = 0; parts.forEach((p, i) => { if (p && p.getBoundingClientRect().top <= line) at = i; });
+    links.forEach((l, i) => { l.classList.toggle("is-on", i === at); if (i === at) l.setAttribute("aria-current", "true"); else l.removeAttribute("aria-current"); });
+  };
+  mark();
+  addEventListener("scroll", mark, { passive: true });
+  return () => removeEventListener("scroll", mark);
 }
 
 /**

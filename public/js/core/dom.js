@@ -19,7 +19,7 @@ export function html(strings, ...values) {
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-export function mount(el, content) { el.innerHTML = sizedImages(render(content)); return el; }
+export function mount(el, content) { el.innerHTML = sizedImages(render(content)); if (CDN_ON) fitSoon(); return el; }
 
 // ── Round 130b (speed, phones): pictures at the size they are shown ─────────────────────────
 // Photos uploaded to the image library are stored full size (a news photo is often 1000 × 1000 pixels or more),
@@ -35,6 +35,21 @@ const LIBRARY_IMG = /<img\b([^>]*?)\ssrc="(https:\/\/[a-z0-9]+\.supabase\.co\/st
 const unesc = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 /** Netlify's image service address for a picture `w` pixels wide. */
 export const sizedUrl = (url, w) => `/.netlify/images?url=${encodeURIComponent(url)}&w=${w}`;
+/** Tells the browser how wide each new picture really is on the page. Runs once per frame, before pictures are fetched. */
+let fitting = false;
+function fitSoon() {
+  if (fitting) return;
+  fitting = true;
+  requestAnimationFrame(() => { fitting = false; fitImages(); });
+}
+function fitImages() {
+  const found = [...document.querySelectorAll("img[data-fit]")].map((img) => [img, img.clientWidth, img.clientHeight]);
+  for (const [img, w, h] of found) {
+    if (!w && !h) continue;                       // in a closed tab or menu: keeps the general size
+    img.sizes = `${Math.ceil(Math.max(w, h * 1.5))}px`;   // × 1.5: a wide photo cropped to a tall box needs more pixels
+    img.removeAttribute("data-fit");
+  }
+}
 function sizedImages(markup) {
   if (!CDN_ON || !markup.includes("supabase.co/storage")) return markup;
   return markup.replace(LIBRARY_IMG, (tag, before, src, after) => {
@@ -45,11 +60,12 @@ function sizedImages(markup) {
     const srcset = IMG_WIDTHS.map((w) => `${esc(sizedUrl(url, w))} ${w}w`).join(", ");
     // The banner photo (marked fetchpriority="high") fills the screen's width and is fetched at once.
     if (/\sfetchpriority="high"/.test(tag)) return `<img${before} src="${src}" srcset="${srcset}" sizes="100vw"${after}>`;
-    // Every other picture loads once it is laid out ("lazy" — a picture on screen still shows straight away), so the
-    // browser can measure it and pick the right width ("auto"); a team badge 40 pixels wide gets the 96-pixel version.
-    // Browsers that can't do "auto" yet use the guess after the comma.
+    // Every other picture: marked data-fit, and fitImages() (below) measures the space it has on the page just before
+    // the browser fetches it — so a team badge 40 pixels wide gets a small version.
+    // (Round 131: not the browser's own sizes="auto". Chrome then stops using the picture's real shape for the layout,
+    // which stretched the team badges and pushed them out of the Next up and Next match cards.)
     const lazy = /\sloading="/.test(tag) ? "" : ' loading="lazy"';
-    return `<img${before} src="${src}" srcset="${srcset}" sizes="auto, (max-width: 640px) 50vw, 400px"${lazy}${after}>`;
+    return `<img${before} src="${src}" srcset="${srcset}" sizes="(max-width: 640px) 50vw, 400px" data-fit${lazy}${after}>`;
   });
 }
 

@@ -136,13 +136,15 @@ export const crumbs = { trail: false };
 const backArrow = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 5.3 8 12l6.7 6.7 1.4-1.4L10.8 12l5.3-5.3Z"/></svg>`;
 // Round 78 (Neil): the share icon as a line drawing, like the WhatsApp one.
 const sharePageIcon = html`<svg class="stroke-ico share-ico" viewBox="0 0 256 256" aria-hidden="true"><circle cx="64" cy="128" r="32"/><circle cx="176" cy="200" r="32"/><circle cx="176" cy="56" r="32"/><line x1="149.09" y1="73.3" x2="90.91" y2="110.7"/><line x1="90.91" y1="145.3" x2="149.09" y2="182.7"/></svg>`;
+/** The one Share button (the phone's share sheet, or the link copied on a computer — main.js). */
+export const shareButton = html`<button type="button" class="share-page" data-share-page>${sharePageIcon}<span>Share</span></button>`;
 export function breadcrumb(items) {
   if (!crumbs.trail) {
     // Round 44 (Rich: "back button on some league pages not working"): never point back at the page you are on.
     const here = (h) => { try { const u = new URL(h, location.href); return u.pathname === location.pathname && (!u.search || u.search === location.search); } catch { return false; } };
     const up = [...items].slice(0, -1).reverse().find(([, href]) => href && !here(href));
     // Rich, round 44: every page can be shared — the phone's share sheet, or the link copied on a computer (main.js).
-    const share = html`<button type="button" class="share-page" data-share-page>${sharePageIcon}<span>Share</span></button>`;
+    const share = shareButton;
     if (!up) return html`<nav class="back-nav only-share" aria-label="Share">${share}</nav>`;
     return html`<nav class="back-nav" aria-label="Back"><a class="back-link" href="${up[1]}">${backArrow}<span>${up[0]}</span></a>${share}</nav>`;
   }
@@ -213,6 +215,37 @@ export function zoneCounts(ctx, league) {
   return { above, below, up: num(league.promote_count, above ? 2 : 0), down: num(league.relegate_count, below ? 2 : 0) };
 }
 
+// Round 108 (Rich: "add back the up, down and level icons"): a green arrow up, a red arrow down, a grey bar for level.
+const MOVE_ICO = { up: "M12 6l7 9H5z", down: "M12 18l-7-9h14z", same: "M5 10.5h14v3H5z" };
+const mvIco = (k) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MOVE_ICO[k]}"/></svg>`;
+/** Places moved since last week: n > 0 up, n < 0 down, 0 level. */
+export function placeMove(n) {
+  if (!n) return html`<span class="lt-mv same" title="No change since last week">${mvIco("same")}<span class="sr-only"> no change since last week</span></span>`;
+  const dir = n > 0 ? "up" : "down", by = Math.abs(n);
+  return html`<span class="lt-mv ${dir}" title="${n > 0 ? "Up" : "Down"} ${by} place${by > 1 ? "s" : ""} since last week">${mvIco(dir)}${by > 1 ? html`<small>${by}</small>` : ""}<span class="sr-only"> ${by} place${by > 1 ? "s" : ""} ${dir} since last week</span></span>`;
+}
+const moveKey = () => html`<span><span class="lt-mv up">${mvIco("up")}</span><span class="lt-mv down">${mvIco("down")}</span><span class="lt-mv same">${mvIco("same")}</span>Up, down or level since last week</span>`;
+/**
+ * Round 131 (Rich: "on the rankings can we have the up and down arrow like the league tables"): the same arrows for a
+ * league's player rankings. Returns { move: (row) => the arrow, key: the line that explains them }.
+ */
+export function rankMoves(ctx, league) {
+  const was = new Map((ctx.previousRankings?.(league.id) ?? []).map((r) => [r.player.id, r.pos]));
+  return { move: (r) => placeMove(was.has(r.player.id) ? was.get(r.player.id) - r.pos : 0), key: html`<p class="lt-key">${moveKey()}</p>` };
+}
+/** Round 131 (Rich: green = current and winning, red = lost or out): where an entrant stands in a competition, as a pill. */
+export const standingTag = (r) => (!r?.status ? "–" : html`<span class="cst ${r.status === "Winner" || (r.alive && r.reached) ? "is-in" : r.alive || r.status === "Runner-up" ? "is-mid" : "is-out"}">${r.status}</span>`);
+/**
+ * Round 131 (Rich: "can the dropdown list be broken into years — the names of the comps are the same every year"):
+ * the options of a competition dropdown, under a heading for each season, newest first.
+ */
+export function compOptions(competitions, seasons, selected) {
+  const groups = [...seasons].sort((a, b) => String(b.name).localeCompare(String(a.name))).map((s) => [`${s.name}${s.is_current ? " (this season)" : ""}`, competitions.filter((c) => c.season_id === s.id)]);
+  const known = new Set(seasons.map((s) => s.id));
+  groups.push(["No season", competitions.filter((c) => !known.has(c.season_id))]);
+  return groups.filter(([, list]) => list.length).map(([name, list]) => html`<optgroup label="${name}">${list.map((c) => html`<option value="${c.id}" ${c.id === selected ? "selected" : ""}>${c.name}</option>`)}</optgroup>`);
+}
+
 /**
  * How a league's table is marked, shared by every page that shows one:
  *  - the leader's row is green, and the highest points total is picked out;
@@ -239,17 +272,8 @@ export function leagueMarks(ctx, league, { highlightTeamId, shown } = {}) {
   const before = ctx.previousStandings?.(league.id) ?? null;
   const was = new Map((before ?? []).map((r) => [r.team.id, r.pos]));
   const moved = (r) => (was.has(r.team.id) ? was.get(r.team.id) - r.pos : null);
-  // Round 108 (Rich: "add back the up, down and level icons"): a green arrow up, a red arrow down, a grey bar for level —
-  // every team gets one once the league has results (level until there is a week to compare with).
-  const ICO = { up: "M12 6l7 9H5z", down: "M12 18l-7-9h14z", same: "M5 10.5h14v3H5z" };
-  const mvIco = (k) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
-  const move = (r) => {
-    if (!started) return "";
-    const n = moved(r) ?? 0;
-    if (n === 0) return html`<span class="lt-mv same" title="No change since last week">${mvIco("same")}<span class="sr-only"> no change since last week</span></span>`;
-    const dir = n > 0 ? "up" : "down", by = Math.abs(n);
-    return html`<span class="lt-mv ${dir}" title="${n > 0 ? "Up" : "Down"} ${by} place${by > 1 ? "s" : ""} since last week">${mvIco(dir)}${by > 1 ? html`<small>${by}</small>` : ""}<span class="sr-only"> ${by} place${by > 1 ? "s" : ""} ${dir} since last week</span></span>`;
-  };
+  // Every team gets an arrow once the league has results (level until there is a week to compare with).
+  const move = (r) => (started ? placeMove(moved(r) ?? 0) : "");
   const upTitle = `Promotion place${zone.above ? `: up to the ${zone.above.name}` : ""}`, downTitle = `Relegation place${zone.below ? `: down to the ${zone.below.name}` : ""}`;
   // Round 108 (Rich): no P and R chips — a green or red line down the left edge of the row marks the places instead.
   const chip = (r) => (ups.has(r) ? html`<span class="sr-only"> (${upTitle})</span>` : downs.has(r) ? html`<span class="sr-only"> (${downTitle})</span>` : "");
@@ -259,7 +283,7 @@ export function leagueMarks(ctx, league, { highlightTeamId, shown } = {}) {
   const keys = [
     visible.some((r) => ups.has(r)) ? html`<span><span class="lt-edge up" aria-hidden="true"></span>${nUp > 1 ? `Promotion places (top ${nUp})` : "Promotion place"}${zone.above ? `, up to the ${zone.above.name}` : ""}</span>` : "",
     visible.some((r) => downs.has(r)) ? html`<span><span class="lt-edge down" aria-hidden="true"></span>${nDown > 1 ? `Relegation places (bottom ${nDown})` : "Relegation place"}${zone.below ? `, down to the ${zone.below.name}` : ""}</span>` : "",
-    started ? html`<span><span class="lt-mv up">${mvIco("up")}</span><span class="lt-mv down">${mvIco("down")}</span><span class="lt-mv same">${mvIco("same")}</span>Up, down or level since last week</span>` : "",
+    started ? moveKey() : "",
   ].filter(Boolean);
   // Within the promotion places and within the relegation places every other row is a shade lighter, so two
   // teams side by side in the same zone can be told apart (Rich, round 16).
@@ -309,10 +333,10 @@ export function leagueTablePanel(ctx, league, { limit = Infinity, highlightTeamI
 }
 
 export function rankingsPanel(ctx, league, { limit = Infinity, scroll = false } = {}) {
-  const rows = ctx.rankings(league.id).slice(0, limit);
+  const rows = ctx.rankings(league.id).slice(0, limit), mv = rankMoves(ctx, league);
   const table = dataTable([
     // Round 111 (Rich: "all the pages inherit the styling of the homepage"): the place in a circle, as on the home page.
-    { label: "", cell: (r) => html`<span class="lt-pos"><b class="lt-circ">${r.pos}</b></span>`, cls: "num" },
+    { label: "", cell: (r) => html`<span class="lt-pos"><b class="lt-circ">${r.pos}</b>${mv.move(r)}</span>`, cls: "num" },
     { label: "Player", cell: (r) => playerLink(r.player) },
     ...(Number.isFinite(limit) ? [] : [
       { label: "Team", cell: (r) => teamLink(ctx.team.get(r.player.team_id)), cls: "hide-sm" },
@@ -325,7 +349,7 @@ export function rankingsPanel(ctx, league, { limit = Infinity, scroll = false } 
   ], rows, { highlight: (r) => r === rows[0], empty: "No frames played yet.", phoneLimit: Number.isFinite(limit) ? 0 : 10, more: "players" });
   // Rich, round 44: in the side column the top ten scroll in a short box and the leader stays pinned at the top.
   const body = scroll ? html`<div class="rk-scroll">${noHead(table, limit)}</div>` : noHead(table, limit);
-  return panel(`${shortName(league)} Rankings`, html`${body}${provisionalNote(ctx, league)}`, { cls: scroll ? "rk-panel" : "",
+  return panel(`${shortName(league)} Rankings`, html`${body}${rows.length && !scroll ? mv.key : ""}${provisionalNote(ctx, league)}`, { cls: scroll ? "rk-panel" : "",
     foot: Number.isFinite(limit) ? { href: `${urls.standings(league)}#players`, label: "View all players" } : null,
   });
 }

@@ -16,7 +16,7 @@ import { leagueTablePanel, rankingsPanel, sidebar, panel, picture, urls, badge, 
 import { SITE } from "../config.js";
 import { menuMore } from "../core/menu.js";
 import { newsletterBox, wireNewsletterBox } from "../core/popups.js";
-import { leagueMarks, provisionalNote } from "../core/components.js";
+import { leagueMarks, provisionalNote, rankMoves } from "../core/components.js";
 import { setTitle, adminEdit } from "../core/router.js";
 import { competitionSummaries } from "./competitions.js";
 import { loadForm, formBadge, formChips } from "../core/form.js";
@@ -404,11 +404,11 @@ function rankingsRow(ctx) {
   const breakLeagues = ctx.leagues.filter((l) => ctx.breaksIn(l.id).length);
   if (!leagues.length && !breakLeagues.length) return "";
   const rankCard = (l) => {
-    const rows = ctx.rankings(l.id).slice(0, 8);
+    const rows = ctx.rankings(l.id).slice(0, 8), mv = rankMoves(ctx, l);
     return html`<div class="sb-card sb-rank">
       <div class="sb-rank__head"><h2>${shortName(l)} rankings</h2><a class="sb-pill-link" href="${urls.standings(l)}#players">Full rankings</a></div>
       <ol class="sb-rank__list">${rows.map((r, i) => html`<li class="${i === 0 ? "is-first" : ""}"><a href="${urls.player(r.player)}">
-        <span class="sb-rank__pos">${r.pos}</span>${avatar(r.player, "avatar sb-rank__face")}<span class="sb-rank__name">${r.player.full_name}</span><b class="sb-num">${r.pts}</b></a></li>`)}</ol>
+        <span class="sb-rank__pos">${r.pos}</span>${mv.move(r)}${avatar(r.player, "avatar sb-rank__face")}<span class="sb-rank__name">${r.player.full_name}</span><b class="sb-num">${r.pts}</b></a></li>`)}</ol>
       ${provisionalNote(ctx, l)}</div>`;
   };
   // Round 110 (Rich): no heading over these — the cards say what they are.

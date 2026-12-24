@@ -3473,3 +3473,87 @@ html:not(#x) body[data-page="admin"]:not(#sb):not(#sc):not(#sp) #admin-body .sec
 }
 /* Dashboard: the pages under a title are evenly spaced — no wider gap (and line) between groups such as All pages | Logins. */
 html:not(#x) body:not(#sb):not(#sp) .adm-sub__sep { display: none !important; }
+
+/* ═════ Round 131 (Rich, 24 December) ═════
+   One rule for colours across the site: GREEN = winning, won, still in, current. RED = lost, losing, out. GREY = level or nothing yet.
+   (The long selectors are only there to win over the older rules above.) */
+
+/* 1. Where someone stands in a competition: a pill in those colours. */
+.cst { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 10px; border-radius: 999px; font: 700 12.5px/1.2 var(--font-sans); letter-spacing: 0; text-transform: none; text-decoration: none; }
+html:not(#x) body:not(#sb):not(#y) #view .cst.is-in, html:not(#x) body:not(#sb):not(#y) .cst.is-in { background: var(--wl-win-bg) !important; color: var(--wl-win-ink) !important; }
+html:not(#x) body:not(#sb):not(#y) #view .cst.is-out, html:not(#x) body:not(#sb):not(#y) .cst.is-out { background: var(--wl-loss-bg) !important; color: var(--wl-loss-ink) !important; }
+html:not(#x) body:not(#sb):not(#y) #view .cst.is-mid, html:not(#x) body:not(#sb):not(#y) .cst.is-mid { background: var(--wl-draw-bg) !important; color: var(--wl-draw-ink) !important; }
+html:not(#x) body:not(#sb):not(#y) #view a.cst:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
+
+/* 2. Handicaps: plus green, minus red, scratch grey. */
+html:not(#x) body:not(#sb):not(#y) .hc-val { border-radius: 999px; }
+html:not(#x) body:not(#sb):not(#y) .hc-val.plus { background: var(--wl-win-bg) !important; color: var(--wl-win-ink) !important; }
+html:not(#x) body:not(#sb):not(#y) .hc-val.minus { background: var(--wl-loss-bg) !important; color: var(--wl-loss-ink) !important; }
+html:not(#x) body:not(#sb):not(#y) .hc-val.zero { background: var(--wl-draw-bg) !important; color: var(--wl-draw-ink) !important; }
+
+/* 3. Other places that say who won: finished and won are green; the team's last scores show won or lost; the featured cup's winner. */
+html:not(#x) body:not(#sb):not(#y) .status:is(.approved, .completed, .finished) { background: var(--wl-win-bg) !important; color: var(--wl-win-ink) !important; }
+html:not(#x) body:not(#sb):not(#y):not(#z) #view .pp-mw__chip.is-w { background: var(--wl-win-bg) !important; color: var(--wl-win-ink) !important; }
+html:not(#x) body:not(#sb):not(#y):not(#z) #view .pp-mw__chip.is-l { background: var(--wl-loss-bg) !important; color: var(--wl-loss-ink) !important; }
+
+html:not(#x) body:not(#sb):not(#y) .sb-compsec .sb-frame--win { background: var(--live) !important; border-color: var(--live) !important; color: #fff !important; }
+
+/* 4. Competition page: the red line under the title has round corners; in the bracket the loser is struck through in gold. */
+html:not(#x) body:not(#sb):not(#y) .comp-progress { border-radius: 999px; padding: 6px 14px; }
+html:not(#x) body:not(#sb):not(#y) .br-team.lost { text-decoration: none; }
+html:not(#x) body:not(#sb):not(#y) .br-team.lost .br-name { opacity: 1; color: #A9B2AD; text-decoration: line-through; text-decoration-color: var(--yellow); text-decoration-thickness: 2.5px; }
+
+/* 5. Places in a table or list: a true circle whatever the number, with the number in the middle ("10" made it an oval). */
+html:not(#x) body:not(#sb):not(#y):not(#z) .lt-circ, html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view table.data .lt-circ {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 28px !important; min-width: 28px !important; max-width: 28px; height: 28px !important; padding: 0 !important;
+  border-radius: 50% !important; line-height: 1; text-align: center; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  html:not(#x) body:not(#sb):not(#y):not(#z) .sb-lt .lt-circ { width: 24px !important; min-width: 24px !important; height: 24px !important; }
+}
+html:not(#x) body:not(#sb):not(#y) .sb-rank__pos { letter-spacing: -0.02em; line-height: 1; }
+/* the rankings' arrows (as on the league tables): the same width on every row, so the photos line up */
+.sb-rank__list .lt-mv { flex: none; width: 26px; min-width: 26px !important; margin: 0 -4px 0 -6px; }
+html:not(#x) body:not(#sb):not(#y) .sb-rank__list .lt-mv.same { justify-content: flex-start; }
+
+/* 6. My Snooker: the league table fits its narrow card (nothing cut off on the right), and the rankings sit inside theirs. */
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table .table-scroll { padding: 0 10px 10px; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table table.data { width: 100%; table-layout: auto; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table table.data :is(th, td) { padding-left: 3px !important; padding-right: 3px !important; font-size: 13px; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table table.data :is(th, td):first-child { padding-left: 8px !important; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table table.data :is(th, td):last-child { padding-right: 10px !important; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table .lt-pos { flex-direction: row; gap: 2px; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table .lt-mv { min-width: 16px !important; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table .team-cell { white-space: normal; min-width: 0; gap: 6px; }
+@container (max-width: 480px) {   /* frames for and against are on the full table */
+  html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .ms-sec-table .lt-panel table.data :is(th, td):is(:nth-child(6), :nth-child(7)) { display: none; }
+}
+.ms-ranklist { padding: 4px 12px 8px !important; }
+.ms-ranklist li + li.is-mine, .ms-ranklist li.is-mine + li { margin-top: 3px; }
+.ms-ranklist .ms-rank-gap { margin: 10px 0 6px; padding: 12px 12px 0; border-top: 1px solid var(--line); color: var(--ink-muted); font-size: 12.5px; font-weight: 600; }
+
+/* 7. Player page: this season's competitions by name. */
+.pp-cups { display: flex; flex-wrap: wrap; gap: 6px; }
+.pp-cups__key { display: flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 4px; }
+.pp-cups__key i { width: 9px; height: 9px; border-radius: 50%; }
+.pp-cups__key i.is-in { background: var(--live); } .pp-cups__key i.is-out { background: var(--red); margin-left: 8px; }
+
+/* 8. Seasons: two buttons on every season. */
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .season-tile--two { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+.season-tile--two h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.season-btns { display: grid; gap: 8px; }
+html:not(#x) body:not(#sb):not(#y) #view .season-btns .btn { width: 100%; height: 38px; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
+html:not(#x) body:not(#sb):not(#y) #view .season-btns .btn:not(.ghost) { background: var(--scoreboard) !important; border-color: var(--scoreboard) !important; color: #fff !important; }
+
+/* 9. News articles: the mini menu stays under the menu bar while you read. */
+.art-wrap > .pp-tabs { position: sticky; top: var(--header-h, 64px); z-index: 20; margin: 0 -8px 20px; padding: 12px 8px; border-radius: 0 0 20px 20px; background: var(--bg); }
+html:not(#x) body:not(#sb):not(#y) #view .pp-tabs a.is-on { background: var(--scoreboard); color: #fff !important; }
+.art-part + .art-part { margin-top: 26px; }
+.art-part, #article, #related { scroll-margin-top: calc(var(--header-h, 64px) + 74px); }
+@media (max-width: 760px) { .art-wrap > .pp-tabs { margin: 0 -16px 16px; padding: 10px 16px; border-radius: 0; }
+  html:not(#x) body:not(#sb):not(#y) #view .pp-next__team { overflow-wrap: normal; word-break: normal; font-size: 15px; } }
+
+/* 10. Live scores: the one line shown when nothing is on. */
+.lv-none b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 18px; }
+
+/* 11. Draws & results: coming back from a scorecard, the match is in view, clear of the menu bar. */
+tr.dm { scroll-margin-top: calc(var(--header-h, 64px) + 40px); }

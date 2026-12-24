@@ -4,17 +4,17 @@ import { html, mount, $, $$, toast, readForm, toLocalInput, fromLocalInput, fmtD
 import { table, save, remove, insertMany, loadCompetitions, replaceDraw, setWalkover } from "../core/api.js";
 import { buildBracket, makeDraw, shuffle, roundName, isEntry, walkoverSide, placeLabel, EMPTY, redrawNextRound, winnerAdvance, firstMatchLosers, drawPlan, drawNextTie, PENDING, inEntry, autoPrelims, maxPrelims, drawShape } from "../core/bracket.js";
 import { slugify } from "../core/schedule.js";
-import { panel, dataTable, urls, shortName, isActivePlayer } from "../core/components.js";
+import { panel, dataTable, urls, shortName, isActivePlayer, compOptions } from "../core/components.js";
 import { navigate } from "../core/router.js";
 import { friendly } from "./crud.js";
 
 // step (round 75 — Rich: "a step by step, like the news, for each comp"): 1–4 shows just that part, for
 // "Set up a competition step by step" (admin/comp-wizard.js).
 export async function draws(el, { user, step = 0 } = {}) {
-  const [data, teams, players, leagues, venues] = await Promise.all([
-    loadCompetitions(), table("teams", "name"), table("players", "full_name"), table("leagues", "sort"), table("venues", "name"),
+  const [data, seasons, teams, players, leagues, venues] = await Promise.all([
+    loadCompetitions(), table("seasons", "name"), table("teams", "name"), table("players", "full_name"), table("leagues", "sort"), table("venues", "name"),
   ]);
-  const id = new URLSearchParams(location.search).get("c") ?? data.competitions[0]?.id;
+  const id = new URLSearchParams(location.search).get("c") ?? (data.competitions.find((x) => x.season_id === seasons.find((s) => s.is_current)?.id) ?? data.competitions[0])?.id;
   const c = data.competitions.find((x) => x.id === id);
   if (!c) {
     return mount(el, html`<div class="notice">No competitions yet. <a href="/admin/competitions" style="font-weight:700;color:var(--red)">Create one first</a>, then come back here to add entrants and make the draw.</div>`);
@@ -28,7 +28,7 @@ export async function draws(el, { user, step = 0 } = {}) {
   const liveDone = c.draw_live?.status === "done" ? c.draw_live : null;
   const entryName = (id) => entries.find((e) => e.id === id)?.name ?? "–";
   const inHat = live ? entries.filter((e) => !live.log.some((t) => [t.a, t.b].includes(e.id))) : [];
-  const redraw = () => navigate(step ? location.pathname + location.search : `/admin/draws?c=${c.id}`, { replace: true });
+  const redraw = () => navigate(step ? location.pathname + location.search : `/admin/draws?c=${c.id}`, { replace: true, stay: true });   // stay (round 131, Rich): back where you were, not the top of the page
   // Only the leagues this competition is open to (all of them when none are chosen).
   const open = c.league_ids?.length ? leagues.filter((l) => c.league_ids.includes(l.id)) : leagues;
   const openIds = new Set(open.map((l) => l.id));
@@ -74,11 +74,11 @@ export async function draws(el, { user, step = 0 } = {}) {
     ${step ? "" : html`<a class="nw-invite" href="/admin/comp_wizard?c=${c.id}&step=1"><b>${icon("trophy", 20)}Set up a competition step by step</b><span>One step at a time: the competition, the details, entries, entrants, the draw, deadlines and dates.</span></a>`}
     <div class="toolbar">
       <label style="font-weight:700">Competition
-        <select data-pick>${data.competitions.map((x) => html`<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${x.name}</option>`)}</select></label>
+        <select data-pick>${compOptions(data.competitions, seasons, c.id)}</select></label>
       <a class="btn ghost" href="${urls.competition(c)}">View public page</a>
       <a class="btn ghost" href="/admin/competitions?edit=${c.id}">Edit competition details</a>
     </div>
-    <p class="muted" style="margin:0">Open to: <b>${c.league_ids?.length ? open.map((l) => shortName(l)).join(" and ") : "all leagues"}</b>${c.handicap ? html` · <b>Handicap competition</b>` : ""} — change under Edit competition details.</p>
+    <p class="muted" style="margin:0">Season: <b>${seasons.find((s) => s.id === c.season_id)?.name ?? "none"}</b> · Open to: <b>${c.league_ids?.length ? open.map((l) => shortName(l)).join(" and ") : "all leagues"}</b>${c.handicap ? html` · <b>Handicap competition</b>` : ""} — change under Edit competition details.</p>
 
     ${parent ? html`<div class="notice">This is the <b>plate competition</b> of <a href="/admin/draws?c=${parent.id}" style="font-weight:700;color:var(--red)">${parent.name}</a>: for everyone who lost their first match there.
         ${plateEntrants(parent, entries).length ? html`<b>${plateEntrants(parent, entries).length}</b> more ${plateEntrants(parent, entries).length === 1 ? "has" : "have"} gone out since.` : "Everyone knocked out so far is already in."}
@@ -203,7 +203,7 @@ export async function draws(el, { user, step = 0 } = {}) {
         const state = m.isBye ? "" : m.row.status === "in_progress" ? "live" : (m.played || walkoverSide(m.row) || m.row.status === "completed") ? "done"
           : m.row.status === "postponed" ? "postponed" : ready ? "todo" : "waiting";
         const stateTag = state ? html`<span class="dm-state dm-state--${state}">${{ done: "✓ Complete", live: "● Live", postponed: "Postponed", todo: "To play", waiting: "Waiting for the draw" }[state]}</span>` : "";
-        return html`<tr data-row="${m.row.id ?? ""}" data-round="${m.round}" data-slot="${m.slot}" data-label="${label}" class="dm ${m.isBye ? "dm-bye" : ""} ${state ? `dm--${state}` : ""}">
+        return html`<tr ${m.row.id ? html`id="cm-${m.row.id}"` : ""} data-row="${m.row.id ?? ""}" data-round="${m.round}" data-slot="${m.slot}" data-label="${label}" class="dm ${m.isBye ? "dm-bye" : ""} ${state ? `dm--${state}` : ""}">
           <td class="dm-a">${m.row.status === "in_progress" ? html`<span class="live-dot">Live</span> ` : m.row.status === "postponed" ? html`<span class="status postponed">postponed</span> ` : ""}${pickSide("a")}</td>
           <td class="dm-score">${m.isBye ? html`<span class="muted">bye</span>` : html`
             <input type="number" min="0" max="99" name="score_a" value="${m.row.score_a ?? ""}" style="width:58px" ${ready && !walkoverSide(m.row) ? "" : "disabled"}> –

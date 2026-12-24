@@ -9,7 +9,7 @@ import { html, mount, $, toast, fmtDate, fmtTime, toLocalInput, fromLocalInput, 
 import { table, save, remove, liveMatches, loadLiveMatch, loadCompetitions, scoreboardToDraw } from "../core/api.js";
 import { buildBracket, isEntry, roundName } from "../core/bracket.js";
 import * as score from "../core/live-score.js";
-import { panel, dataTable, urls } from "../core/components.js";
+import { panel, dataTable, urls, compOptions } from "../core/components.js";
 import { ballDot } from "../pages/scoreboard.js";
 import { friendly } from "./crud.js";
 import { linesOf, withLine, sayBox } from "../core/live-text.js";
@@ -19,7 +19,7 @@ const BEST_OF = [1, 3, 5, 7, 9].filter((n) => n <= score.MAX_BEST_OF);
 const snap = (m) => ({ status: m.status, frames_a: m.frames_a, frames_b: m.frames_b, state: m.state, started_at: m.started_at ?? null, finished_at: m.finished_at ?? null });
 
 export async function scoreboardPage(el, { user } = {}) {
-  const [players, competitions, venues] = await Promise.all([table("players", "full_name"), table("competitions", "sort"), table("venues", "name")]);
+  const [players, competitions, venues, seasons] = await Promise.all([table("players", "full_name"), table("competitions", "sort"), table("venues", "name"), table("seasons", "name")]);
   /**
    * The matches in a competition's draw that could be scored here: both players known, not a bye.
    * (Team competitions are played over several frames by different players, so they keep their scorecard.)
@@ -58,7 +58,7 @@ export async function scoreboardPage(el, { user } = {}) {
       ${panel(editing ? "Change the match details" : "Set up a match", html`<form class="form" data-sb-form>
         <div class="grid-2">
           <label>Competition <span class="muted" style="font-weight:400">(optional)</span>
-            <select name="competition_id"><option value="">– none –</option>${competitions.map((c) => html`<option value="${c.id}" ${c.id === form.competition_id ? "selected" : ""}>${c.name}</option>`)}</select></label>
+            <select name="competition_id"><option value="">– none –</option>${compOptions(competitions, seasons, form.competition_id)}</select></label>
           <label>Match in the draw <span class="muted" style="font-weight:400">(choose it and the result goes into the draw by itself)</span>
             <select name="comp_match_id" data-sb-tie>${tieOptions(form.comp_match_id)}</select></label>
           <label>Round or title <input type="text" name="round_name" value="${form.round_name ?? ""}" placeholder="Final"></label>

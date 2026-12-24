@@ -6,7 +6,7 @@ import { playerRankings, frameWinner, breakPoints, EXT_PER_SEASON } from "../cor
 import { answered } from "../core/cueview.js";
 import { buildBracket, competitionStandings, inEntry } from "../core/bracket.js";
 import { listItems } from "../core/list-field.js";
-import { breadcrumb, dataTable, avatar, badge, teamLink, urls, gallery, cueviewSection, handicapText, handicapMove, breakTag, notUpdatedTag, trophy } from "../core/components.js";
+import { breadcrumb, dataTable, avatar, badge, teamLink, urls, gallery, cueviewSection, handicapText, handicapMove, breakTag, notUpdatedTag, trophy, standingTag, outcomeTag } from "../core/components.js";
 import { followButton } from "../core/my-snooker.js";
 import { setTitle, adminEdit, sideContext } from "../core/router.js";
 import { profileHero, heroLook, profileTabs, statTiles, profileSection, nextMatch, teamForm, matesGrid, newsRail, teamNewsOf, wireProfile } from "../core/profile.js";
@@ -161,11 +161,15 @@ export default async function player(view, { params, user }) {
   const teamNews = team ? teamNewsOf(news, team, squad).filter((a) => !playerNews.includes(a)) : [];
   const allNews = [...playerNews, ...teamNews];
   const hasCue = cueview.filter((q) => q.key !== "hand").length > 0;
-  const initialsOf = (n) => String(n).replace(/[^A-Za-z0-9 ]/g, " ").split(/\s+/).filter(Boolean).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const wonNames = new Set([...cabinet.keys()]);
-  const compTile = myComps.length ? html`<span class="pp-comps">${myComps.map((x) => html`<a href="${urls.competition(x.c)}" class="${x.standing?.status === "Winner" || wonNames.has(cleanName(x.c.name).toLowerCase()) ? "is-won" : ""}" title="${x.c.name}${x.standing?.status ? ` — ${x.standing.status}` : ""}">${initialsOf(x.c.name)}</a>`)}</span>` : html`<b class="pp-mini__v">–</b>`;
+  // Round 131 (Rich: "gold squares with initials in them — doesn't really mean anything on first glance"): this season's
+  // competitions by name, in the site's colours — green while the player is still in (or has won it), red once they are
+  // out. Every season's are listed under Competitions further down.
+  const nowComps = myComps.filter((x) => !x.c.season_id || x.c.season_id === ctx.season?.id);
+  const compState = (s) => (s?.status === "Winner" || (s?.alive && s.reached) ? "is-in" : s?.alive || s?.status === "Runner-up" ? "is-mid" : "is-out");
+  const compTile = nowComps.length ? html`<span class="pp-cups">${nowComps.map((x) => html`<a href="${urls.competition(x.c)}" class="cst ${compState(x.standing)}" title="${x.c.name}${x.standing?.status ? `: ${x.standing.status}` : ""}">${x.c.name}</a>`)}</span>
+    <small class="pp-cups__key"><i class="is-in"></i>Still in<i class="is-out"></i>Out</small>` : html`<b class="pp-mini__v">–</b>`;
   const minis = [
-    ["Competitions", compTile, ""],     // not a link itself: each square inside it is one
+    ["Competitions this season", compTile, ""],     // not a link itself: each name inside it is one
     ...(gone ? [] : [["Form", html`<span class="pp-mini__form">${formBadge(form, { trend: true })}</span><small>out of 10</small>`, "#form"]]),
     ["League", html`<b class="pp-mini__v">${league ? league.short_name || league.name.replace(/ League$/i, "") : "–"}</b>`, league ? urls.standings(league) : ""],
     ...(gone || p.status === "not_playing" ? [] : [["Extra (Ext) games this season", html`<b class="pp-mini__v">${extThisSeason} of ${EXT_PER_SEASON}</b>`, ""]]),
@@ -238,7 +242,7 @@ export default async function player(view, { params, user }) {
       <div class="pp-card pp-tablecard">${dataTable([
         { label: "Season", cell: (x) => x.season?.name ?? "–" },
         { label: "Competition", cell: (x) => html`<a href="${urls.competition(x.c)}">${x.c.name}</a>` },
-        { label: "Result", cell: (x) => x.standing?.status ?? "–" },
+        { label: "Result", cell: (x) => standingTag(x.standing && x.standing.status !== "Winner" && x.season && !x.season.is_current ? { ...x.standing, reached: 0 } : x.standing) },
       ], myComps, { empty: "Not entered in any knockout competitions." })}</div></section>
 
     <section class="pp-sec" id="frames"><div class="pp-sec__head"><h2>Frame history</h2></div>
@@ -248,7 +252,7 @@ export default async function player(view, { params, user }) {
       { label: "Frame", cell: (x) => x.fr.frame_no, cls: "num hide-sm" },
       { label: "Opponent", cell: (x) => { const o = opp(x); return o ? html`<a href="${urls.player(o)}">${o.full_name}</a>${x.fr[`${x.side}_ext`] ? html` <span class="ext-tag" title="Played as the extra player">Ext</span>` : ""}` : "–"; } },
       { label: "Score", cell: (x) => `${x.fr[`${x.side}_points`] ?? "–"} - ${x.fr[`${x.side === "home" ? "away" : "home"}_points`] ?? "–"}`, cls: "num" },
-      { label: "Result", cell: (x) => { const w = frameWinner(x.fr); return w ? html`<span class="status ${w === x.side ? "approved" : "in_progress"}">${w === x.side ? "Won" : "Lost"}</span>` : "–"; } },
+      { label: "Result", cell: (x) => { const w = frameWinner(x.fr); return w ? outcomeTag(w === x.side ? "won" : "lost") : "–"; } },
     ], frameRows, { empty: "Not updated yet.", phoneLimit: 12, more: "frames" })}</div></section>
 
     ${!gone && form?.n ? html`<section class="pp-sec"><div class="pp-sec__head"><h2>Form, match by match</h2></div>${formPanel(form, { name: p.full_name.split(" ")[0] })}</section>` : html`<span id="form"></span>`}

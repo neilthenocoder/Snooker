@@ -4,8 +4,20 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.108.0";
+export const SITE_VERSION = "1.109.0";
 export const CHANGES = [
+  "Round 131 (Rich, 24 December) — one colour rule across the site: green is winning, won, still in or current; red is lost or out; grey is level. Handicaps (+ green, - red, 0 grey), frame history, competition standings, a team's last scores and the featured cup all follow it",
+  "Rankings: up, down and level arrows since last week, on the home page, the full rankings, league, team and My Snooker pages",
+  "Team badges: no longer stretched or out of place on Next up, Next match and Team of the month",
+  "Player pages: this season's competitions by name at the top (green still in, red out) instead of gold squares with initials",
+  "Seasons: every season has View the season and Season wrapped buttons, and each season's page a Season wrapped tile",
+  "Competitions: the red line under the title has round corners; in the bracket whoever lost is struck through in gold",
+  "Live scores: only the matches being played now",
+  "News articles: a mini menu (Article, Breaks, Results, Tables, Related news) that stays in view; breaks, results and tables are grouped; one Share button",
+  "My Snooker: the league table fits its card; the rankings have a line before your players further down",
+  "Position circles are true circles with the number in the middle, 10 included",
+  "Draws & results: the competition dropdown is split by season, newest first; saving a result keeps you where you were, and finishing a scorecard brings you back to that match",
+  "Round 130 — Speed: data asked for all at once, no jumping while loading, smaller files, photos at the size they are shown",
   "Round 129 — Speed: the database moved from Tokyo to London, so every page's questions to it travel a few hundred miles instead of across the world. Everyone logs in once more after the move",
   "Round 128b — League tables: the points column sits a little in from the right-hand end of the green and red rows. Dashboard: the page buttons under each title are evenly spaced (no wider gap between groups)",
   "Round 128 — Dashboard spacing (Rich): one spacing system on every admin page — 24px between blocks, 16px inside a card, and the card's title, text, form and first table column all on the same left edge 24px in; tables run edge to edge; the dark Admin dashboard panel has even padding; Security → Login access lines up its round buttons. Menu bar: More ▾ over the banner no longer turns pale with white words when open. Speed: the database library's nine files load at once instead of in three steps, the login check is asked once instead of twice, and the edge function that writes the page's title and preview answers from memory instead of waiting on the database",

@@ -546,13 +546,14 @@ function rememberScroll() {
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 let restoring = false;   // true while drawing a page reached with Back / Forward
 
-async function navigate(path, { replace = false } = {}) {
+// stay (round 131): the same page drawn again after a save — it comes back at the same place, not at the top.
+async function navigate(path, { replace = false, stay = false } = {}) {
   if (path !== location.pathname + location.search + location.hash) {
     if (!replace) rememberScroll();
     history[replace ? "replaceState" : "pushState"](null, "", path);
   }
   restoring = false;
-  await renderRoute({ keepPlace: replace });
+  await renderRoute({ keepPlace: replace, stayAt: stay ? window.scrollY : null });
 }
 
 async function refreshShell() {
@@ -562,7 +563,7 @@ async function refreshShell() {
 setNavigator(navigate);
 setShellRefresher(refreshShell);
 
-async function renderRoute({ quiet = false, keepPlace = false } = {}) {
+async function renderRoute({ quiet = false, keepPlace = false, stayAt = null } = {}) {
   routing = true;
   // Round 120b (Neil: "make sure the nav bar does not change back to any other variant when I am away from the browser
   // for a while and then come back"). Leaving a page takes its menu-bar look with it (the bar over the home page photo,
@@ -594,6 +595,7 @@ async function renderRoute({ quiet = false, keepPlace = false } = {}) {
   // Round 73 (Rich: "the whole website refreshing is annoying — you're in the middle of something and suddenly you get the
   // loading screen"): the quiet refresh in the background swaps the page in place, with no blank page and no loading screen.
   if (!quiet) {
+    if (stayAt != null) view.style.minHeight = `${view.offsetHeight}px`;   // the page keeps its height while it is drawn again
     mount(view, "");
     mount($("#side"), ""); $("#shell").classList.remove("has-side");
     loaderOn();   // the black loading screen appears only if this takes more than a moment (and, unless chosen, only when the site is first opened)
@@ -629,6 +631,11 @@ async function renderRoute({ quiet = false, keepPlace = false } = {}) {
     // "Stuck?" — search the league's rules and the rules of snooker from any scorecard (Rich, round 23).
     if (["scorecard", "cup-scorecard"].includes(page) || (page === "admin" && params.section === "scoreboard")) rulesHelpButton(); else document.querySelector(".rh-btn")?.remove();
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    else if (stayAt != null) {
+      const put = () => window.scrollTo(0, Math.min(stayAt, document.documentElement.scrollHeight - window.innerHeight));
+      view.style.minHeight = ""; put(); requestAnimationFrame(put);
+      setTimeout(() => { routing = false; }, 50);
+    }
     else if (restoring && scrollMemo()[here()] > 0) {
       // Back on a page: put it where it was. Pictures and live parts may still be filling in, so try again as it grows.
       const y = scrollMemo()[here()];
@@ -650,7 +657,7 @@ async function renderRoute({ quiet = false, keepPlace = false } = {}) {
       if (!tried) { location.reload(); return; }
     }
     mount(view, html`<div class="wrap"><div class="notice error">Something went wrong: ${err.message}. <button type="button" class="link-btn" data-reload>Reload the page</button></div></div>`);
-  } finally { loaderOff(); window.sbdslStarted = true; document.documentElement.classList.add("sb-started"); }   // sb-started: see index.html     // (the safety net in boot.js stands down)
+  } finally { view.style.minHeight = ""; loaderOff(); window.sbdslStarted = true; document.documentElement.classList.add("sb-started"); }   // sb-started: see index.html     // (the safety net in boot.js stands down)
 }
 
 /**

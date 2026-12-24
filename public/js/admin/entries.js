@@ -3,14 +3,14 @@
 // that adds the entrant to the competition. Unpaid entries lapse by themselves.
 import { html, mount, $, toast, fmtDate } from "../core/dom.js";
 import { table, signups, decideSignup, settings, loadCompetitions } from "../core/api.js";
-import { panel, dataTable, urls } from "../core/components.js";
+import { panel, dataTable, urls, compOptions } from "../core/components.js";
 import { friendly } from "./crud.js";
 
 export async function entriesPage(el, { onChange = () => {} } = {}) {
   let compId = "";
 
   async function draw() {
-    const [rows, data, site, players] = await Promise.all([signups(), loadCompetitions(), settings(), table("players", "full_name")]);
+    const [rows, data, site, players, seasons] = await Promise.all([signups(), loadCompetitions(), settings(), table("players", "full_name"), table("seasons", "name")]);
     const comp = (id) => data.competitions.find((c) => c.id === id);
     const list = rows.filter((r) => !compId || r.competition_id === compId);
     const by = (status) => list.filter((r) => r.status === status);
@@ -31,7 +31,7 @@ export async function entriesPage(el, { onChange = () => {} } = {}) {
         press <b>Paid — approve</b> and the entrant goes straight into that competition. Entries not paid within ${site.entry_pay_days || 7} days lapse on their own.
         ${open.length ? html`Open for entries now: <b>${open.map((c) => c.name).join(", ")}</b>.` : html`<b>No competition is open for entries</b> — tick “Open for entries” under Competitions → Edit.`}
         ${site.bacs_details ? "" : html`<br><b>The bank details for the form are empty</b> — add them under Website → Site settings → Competition entry form.`}</div>
-      <div class="toolbar"><select data-comp><option value="">All competitions</option>${data.competitions.map((c) => html`<option value="${c.id}" ${c.id === compId ? "selected" : ""}>${c.name}</option>`)}</select>
+      <div class="toolbar"><select data-comp><option value="">All competitions</option>${compOptions(data.competitions, seasons, compId)}</select>
         <a class="btn ghost" href="/enter">Open the entry form</a></div>
 
       ${panel(`Waiting for payment (${by("pending").length})`, html`${by("pending").some((r) => drawn(r.competition_id)) ? html`<div class="notice error" style="margin:12px">Some of these competitions have already been drawn. Approving adds the entrant to the list, but you'll need to place them in the draw by hand (Draws & results → step 4).</div>` : ""}
