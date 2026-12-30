@@ -30,6 +30,35 @@ window.sbdslCss = new Promise(function (done) {
   setTimeout(done, 10000);
 });
 
+// Round 132 (speed, phones). Two things for people who are not logged in, both before any other script has arrived:
+//  1. /data/start — everything the page needs from the database, in one file (js/core/start-data.js uses it);
+//  2. the page as it looked last time on this phone. It is kept when a page has finished drawing (core/snapshot.js) and
+//     shown again at once, so coming back to the website there is something to read within a second. The real page
+//     is drawn over it, in place, as soon as it is ready. Only for three days, and never one from an older version.
+window.sbdslSaved = null;
+try {
+  var here = location.pathname, member = false;
+  for (var n = 0; n < localStorage.length; n++) if (/^sb-.+-auth-token/.test(localStorage.key(n))) member = true;
+  if (!member && !/^\/(admin|my|login|scorecard|cup-scorecard|scoreboard|unsubscribe)(\/|$)/.test(here)) {
+    window.sbdslStart = fetch("/data/start?p=" + (here === "/" ? "home" : "page")).then(function (r) {
+      return r.ok && /^text\/plain/.test(r.headers.get("content-type") || "") ? r.text() : ""; }).catch(function () { return ""; });
+    var snap = location.search || location.hash ? null : JSON.parse(localStorage.getItem("sbds-snap:" + here) || "null");
+    if (snap && snap.build === document.currentScript.src && Date.now() - snap.at < 3 * 864e5) {
+      var put = function (id, markup) { document.getElementById(id).innerHTML = markup; }, root = document.documentElement;
+      for (var id in snap.parts) put(id, snap.parts[id]);
+      var view = document.getElementById("view");
+      view.className = snap.view; view.dataset.layout = snap.layout; view.dataset.section = snap.section;
+      document.getElementById("shell").className = snap.shell; document.body.dataset.page = snap.page;
+      root.dataset.section = snap.root; snap.html.forEach(function (c) { root.classList.add(c); });
+      window.sbdslSaved = here;
+      window.sbdslCss.then(function () {
+        if (window.sbdslStarted) return;
+        root.classList.add("sb-started"); document.getElementById("boot").classList.add("off");
+      });
+    }
+  }
+} catch (e) {}
+
 // Round 116 (speed): open the connection to the database straight away (its address is remembered from the last
 // visit), so the first question the page asks does not wait for a new connection to be set up.
 try {

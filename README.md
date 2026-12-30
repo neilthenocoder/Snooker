@@ -671,6 +671,8 @@ Typical use (a round drawn before the round before has finished): set the round'
 - **Colours**: yellow for the switch you are on and “see all” buttons; green ticks and icons; blue buttons in My Snooker settings and the dashboard; red only for warnings, counts and Delete. All of round 116's styling is the last block of `public/css/sb.css`.
 - **News feed**: `/feed.xml` (`netlify/edge-functions/seo-files.js`).
 - **Speed**: after adding, removing or renaming a script file run `node scripts/modulepreload.mjs` — it rewrites the list of files in `public/index.html` that the browser fetches together. Nothing breaks if it is forgotten; the page just starts a little slower.
+- **Speed (round 132)**: visitors who are not logged in get their first answers in one file, `/data/start` (`netlify/edge-functions/start-data.js`, used by `js/core/start-data.js`). Its questions must be written exactly as `js/core/api.js` writes them; if you change one there, change it in both. A question that no longer matches is simply asked the ordinary way, so nothing breaks. `js/core/snapshot.js` and `js/boot.js` show a returning visitor the page as it looked last time while the real one loads. While Netlify builds, `scripts/minify.mjs` also puts the scripts and styles at an address that changes with every version (`/v/…`), so browsers can keep them.
+- **Empty pages (round 132)**: `js/core/empties.js` keeps sample sponsors, social buttons with no page behind them, placeholder info pages and empty lists (Marketplace, Hall of Fame, Downloads, Merchandise, Meetings, Sponsorship, Rules) out of the menus, footer and League page for visitors until they have content.
 
 ## 3zh. Round 117: live cards, header backgrounds, the dashboard's phone bar
 

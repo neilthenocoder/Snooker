@@ -216,7 +216,7 @@ export default async (request, context) => {
 
 export const config = {
   path: "/*",
-  excludedPath: ["/js/*", "/css/*", "/assets/*", "/.netlify/*", "/robots.txt", "/sitemap.xml", "/_headers", "/_redirects"],
+  excludedPath: ["/js/*", "/css/*", "/assets/*", "/data/*", "/v/*", "/.netlify/*", "/robots.txt", "/sitemap.xml", "/_headers", "/_redirects"],
   onError: "bypass",
   cache: "manual",      // Round 128: lets Netlify keep the finished page (see CDN_CACHE above)
 };

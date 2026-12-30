@@ -1,6 +1,7 @@
 // Picks the real Supabase client or the in-browser demo database.
 import { SUPABASE_URL, SUPABASE_ANON_KEY, DEMO_MODE } from "../config.js";
 import { SCHEMA_VERSION } from "./version.js";
+import { startFetch } from "./start-data.js";
 
 // Round 116 (speed): the in-browser demo database and its sample league (two files, about 110 KB) used to be
 // downloaded by every visitor to the LIVE site and never used. They are now fetched only in demo mode.
@@ -10,7 +11,7 @@ else {
   // One exact version (not "the newest 2.x"): what the site runs only changes when this line does.
   // To move to a newer one, change the number here and test the site.
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm");
-  client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: startFetch(SUPABASE_ANON_KEY) } });
   // Remembered for the next visit: boot.js opens the connection to the database before any script asks for it.
   try { localStorage.setItem("sbdsl-db-origin", new URL(SUPABASE_URL).origin); } catch { /* not remembered */ }
 }

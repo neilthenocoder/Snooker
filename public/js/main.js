@@ -25,6 +25,7 @@ import { urls } from "./core/components.js";
 import { setNavigator, setShellRefresher, takeEditTarget, takeSideContext } from "./core/router.js";
 import { menuItems, menuMore, menuLook, isOutside } from "./core/menu.js";
 import { applySeo } from "./core/seo.js";
+import { keepPage, forgetPages } from "./core/snapshot.js";
 import { checkEmpties, hasContent, isPlaceholderPage, realSponsors, socialHref } from "./core/empties.js";
 import { loginGate } from "./core/api.js";
 import { showPopups, openNewsletter } from "./core/popups.js";
@@ -585,7 +586,7 @@ async function renderRoute({ quiet = false, keepPlace = false, stayAt = null } =
   document.querySelector(".tw-bar")?.remove(); document.querySelector(".tw-menu")?.remove(); document.body.classList.remove("tw-on");
   document.querySelector(".edit-page")?.remove();
   const view = $("#view");
-  view.className = "";
+  if (!quiet) view.className = "";      // (drawn again in place: it keeps its look until then — round 132)
   setMenu(false); closeDrawer(); closeDrops();
   let { page, params } = match(location.pathname);
   // Security → custom login address (Rich, round 22): /login only works while no address of its own is set; the chosen one does.
@@ -636,6 +637,7 @@ async function renderRoute({ quiet = false, keepPlace = false, stayAt = null } =
     // Round 79: the Master Admin's changes to the wording (Edit → "Edit the wording on this page").
     if (!["admin", "scorecard", "cup-scorecard", "login", "my"].includes(page)) stopPageText = applyPageText(view, page, site);
     drawEditButton(user, page, site);
+    keepPage(page, { user, site });
     // "Stuck?" — search the league's rules and the rules of snooker from any scorecard (Rich, round 23).
     if (["scorecard", "cup-scorecard"].includes(page) || (page === "admin" && params.section === "scoreboard")) rulesHelpButton(); else document.querySelector(".rh-btn")?.remove();
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -728,7 +730,7 @@ document.addEventListener("click", async (e) => {
   // wherever on the site it was typed in. (The pages don't draw such links either — see safeHref in core/dom.js.)
   if (a && /^\s*(javascript|vbscript)\s*:/i.test(a.getAttribute("href") ?? "")) return e.preventDefault();
   if (e.target.closest("[data-logout]")) {
-    await signOut(); try { sessionStorage.removeItem("sbds-my-snooker-seen"); } catch { /* nothing stored */ }
+    await signOut(); forgetPages(); try { sessionStorage.removeItem("sbds-my-snooker-seen"); } catch { /* nothing stored */ }
     closeDrawer(); await drawHeader(); return navigate("/");
   }
   // The bottom bar's More opens the menu, and closes it again when it is already open (like an app's tab).
@@ -827,7 +829,13 @@ await window.sbdslCss;
 await Promise.all([drawHeader(), drawFooter(), drawFind()]);
 // A reload, or arriving with the browser's back / forward buttons, also returns to the same place.
 try { restoring = ["reload", "back_forward"].includes(performance.getEntriesByType("navigation")[0]?.type); } catch { /* top of the page */ }
-renderRoute();
+// Round 132: boot.js may already be showing this page as it looked last time. Then it is drawn again in place, like any
+// quiet refresh — no blank page, no loading screen — and stays where the reader has scrolled to.
+if (window.sbdslSaved === location.pathname) {
+  const view = $("#view"), was = view.offsetHeight;
+  view.style.minHeight = `${was}px`;
+  renderRoute({ quiet: true, keepPlace: true });
+} else renderRoute();
 
 // Round 132: which of the optional pages have something on them — asked once the page is up, so it holds nothing back.
 setTimeout(async () => { if (await checkEmpties().catch(() => false)) refreshMenus(); }, 4000);

@@ -28,6 +28,11 @@
 /css/*
   Cache-Control: public, max-age=0, must-revalidate
 
+# Round 132 (speed): the same files at an address that changes with every version (made by scripts/minify.mjs while
+# Netlify builds the site), so a browser can keep them for a month.
+/v/*
+  Cache-Control: public, max-age=2592000, immutable
+
 # Round 116 (speed): the pictures that come with the website (the placeholder logo, the avatars, the banner photo)
 # hardly ever change, so a browser keeps them for a week instead of asking again on every visit.
 /assets/*

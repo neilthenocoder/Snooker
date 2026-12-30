@@ -261,6 +261,12 @@ export async function competitionBreaks(matchIds) {
   return selectIn("competition_breaks", "match_id", matchIds);
 }
 
+/** The same, from the whole (small) list kept in memory: for the form guide and the side boxes, which need them on nearly every page. */
+export async function knownCompetitionBreaks(matchIds) {
+  const want = new Set(matchIds);
+  return (await table("competition_breaks", "id")).filter((b) => want.has(b.match_id));
+}
+
 /** Replace a competition's draw with freshly generated match rows. */
 export async function replaceDraw(competitionId, rows) {
   await run(db.from("competition_matches").delete().eq("competition_id", competitionId));
@@ -454,8 +460,11 @@ export function nearbyMatches(hours = 36) {
   p.catch(() => nearbyCache.delete(hours));
   return p;
 }
+/** `hours` from now, to the last ten minutes: phones asking within the same ten minutes ask exactly the same question,
+ *  so the answer can come from the start file (netlify/edge-functions/start-data.js has the same line). */
+const at = (hours) => new Date(Math.floor((Date.now() + hours * 3600e3) / 6e5) * 6e5).toISOString();
 async function nearbyMatchesNow(hours) {
-  const from = new Date(Date.now() - hours * 3600e3).toISOString(), to = new Date(Date.now() + hours * 3600e3).toISOString();
+  const from = at(-hours), to = at(hours);
   const [fixtures, live, comps] = await Promise.all([
     selectAll(() => db.from("fixtures").select("*").gte("starts_at", from).lte("starts_at", to).order("starts_at")),
     selectAll(() => db.from("fixtures").select("*").eq("status", "in_progress")),
@@ -474,9 +483,9 @@ async function nearbyMatchesNow(hours) {
 // The fixture lists for the strip bring each fixture's frames with them (live site only — the demo database can't).
 const FX = DEMO_MODE ? "*" : "*, frames(*)";
 export async function upcomingMatches(limit = 12, hours = 48) {
-  const since = new Date(Date.now() - 12 * 3600e3).toISOString();
-  const back = new Date(Date.now() - Math.max(0, hours) * 3600e3).toISOString(), now = new Date().toISOString();
-  const ahead = new Date(Date.now() + 7 * 864e5).toISOString();
+  const since = at(-12);
+  const back = at(-Math.max(0, hours)), now = at(0);
+  const ahead = at(168);
   const [fixtures, live, recent, comps] = await Promise.all([
     selectAll(() => db.from("fixtures").select(FX).gte("starts_at", since).neq("status", "postponed").order("starts_at").limit(limit)),
     selectAll(() => db.from("fixtures").select(FX).eq("status", "in_progress")),

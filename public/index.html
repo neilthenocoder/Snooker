@@ -100,7 +100,9 @@
   <link rel="modulepreload" href="/js/core/rules.js">
   <link rel="modulepreload" href="/js/core/search.js">
   <link rel="modulepreload" href="/js/core/seo.js">
+  <link rel="modulepreload" href="/js/core/snapshot.js">
   <link rel="modulepreload" href="/js/core/squad.js">
+  <link rel="modulepreload" href="/js/core/start-data.js">
   <link rel="modulepreload" href="/js/core/suggest.js">
   <link rel="modulepreload" href="/js/core/support.js">
   <link rel="modulepreload" href="/js/core/terms.js">
@@ -116,13 +118,14 @@
   <!-- Loading screen: black, with the logo pulsing, until the page is ready.
        (The logo and colours chosen under Admin → Branding are remembered in the browser, so they show at once.) -->
   <div id="boot" class="boot" role="status" aria-label="Loading"><img alt="" width="180" height="180" hidden></div>
-  <script src="/js/boot.js"></script>
   <div id="ticker"></div>
   <div id="site-header"></div>
   <!-- The page itself, plus (when Admin → Branding gives a section a right sidebar) the standard side boxes. -->
   <div id="shell"><main id="view"></main><div id="side"></div></div>
   <div id="site-find"></div>
   <div id="site-footer"></div>
+  <!-- After the empty boxes above, because it may fill them with the page as it looked last time (round 132). -->
+  <script src="/js/boot.js"></script>
   <noscript><p class="wrap">This site needs JavaScript switched on to show fixtures and results.</p></noscript>
 </body>
 </html>

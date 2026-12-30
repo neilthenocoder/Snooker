@@ -11,6 +11,8 @@ export const CHANGES = [
   "Calendar: the months gone by fold to one line each; press one to open it",
   "Players' birthdays are no longer asked for, imported or shown",
   "Shared links and search results: every standard page, team, player, competition, venue, league and info page has a title and description of its own; /teams goes to Fixtures; pages that don't exist are kept out of search engines",
+  "Speed on phones: everything a page needs from the database now comes in one file instead of about forty questions (netlify/edge-functions/start-data.js), kept by Netlify for half a minute",
+  "Speed on phones: coming back to the website, the page shows at once as it looked last time and is brought up to date in place a few seconds later (not for people who are logged in); scripts and styles are kept by the phone until a new version comes out",
   "Match pages say Final result, To be played… instead of approved and scheduled",
   "Round 131 (Rich, 24 December) — one colour rule across the site: green is winning, won, still in or current; red is lost or out; grey is level. Handicaps (+ green, - red, 0 grey), frame history, competition standings, a team's last scores and the featured cup all follow it",
   "Rankings: up, down and level arrows since last week, on the home page, the full rankings, league, team and My Snooker pages",
