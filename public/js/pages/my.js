@@ -409,7 +409,6 @@ function profileTab(el, { me, ctx, user }) {
         <div class="image-field"><img class="image-preview round" data-photo-preview src="${photo || blankAvatar(me)}" alt="">
           <div class="btn-row"><label class="btn small secondary">Upload a photo<input type="file" accept="image/*" hidden data-photo></label>
             <button type="button" class="btn small ghost" data-photo-clear>Remove</button></div></div></div>
-      <label>Birthday (optional)<input type="date" name="birth_date" value="${me.birth_date ?? ""}"></label>
       <label style="grid-column:1/-1">Bio<textarea name="bio" style="min-height:120px">${me.bio ?? ""}</textarea></label>
       <label style="grid-column:1/-1">Career history <span class="muted" style="font-weight:400">(one achievement per line, e.g. “2019 — League singles champion”)</span>
         <textarea name="career_history" style="min-height:120px">${me.career_history ?? ""}</textarea></label>
@@ -453,7 +452,7 @@ function profileTab(el, { me, ctx, user }) {
     btn.disabled = true;
     try {
       await updateMyPlayer({
-        avatar_url: photo, birth_date: v.birth_date ?? "", bio: v.bio ?? "", career_history: v.career_history ?? "", past_teams: v.past_teams ?? "",
+        avatar_url: photo, birth_date: me.birth_date ?? "", bio: v.bio ?? "", career_history: v.career_history ?? "", past_teams: v.past_teams ?? "",
         gallery: pictures, cueview: { ...(me.cueview ?? {}), ...Object.fromEntries(CUEVIEW.map((q) => [q.key, v[`cv_${q.key}`] ?? ""])) },
       });
       toast("Profile saved");

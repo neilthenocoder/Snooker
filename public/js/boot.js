@@ -13,7 +13,7 @@ try {
   if (b.header === "light") r.classList.add("head-light");
   if (b.loaderShow === false) boot.classList.add("off");
   // Only the logo uploaded under Admin → Branding — there is no stand-in picture.
-  if (b.loader) { var img = boot.querySelector("img"); img.src = b.loader; img.hidden = false; }
+  if (b.loader) { var img = boot.querySelector("img"); img.onload = function () { img.hidden = false; }; img.src = b.loader; }      // shown once it has arrived (round 133: it was an empty box until then)
 } catch (e) {}
 
 // Round 130b (speed, phones): switch on the stylesheets index.html fetched without waiting for them (media="print"),
@@ -22,6 +22,12 @@ try {
 window.sbdslCss = new Promise(function (done) {
   var links = [].slice.call(document.querySelectorAll("link[data-css]")), left = links.length;
   if (!left) return done();
+  // (A page Netlify has already drawn is shown without waiting for the font, which slips in when it arrives.)
+  if (document.documentElement.hasAttribute("data-drawn")) {
+    var own = links.filter(function (l) { return l.getAttribute("href").charAt(0) === "/"; });
+    links.forEach(function (l) { if (own.indexOf(l) < 0) l.media = "all"; });
+    links = own; left = own.length;
+  }
   function one() { if (--left === 0) done(); }
   links.forEach(function (l) {
     if (l.sheet) one(); else { l.addEventListener("load", one); l.addEventListener("error", one); }
@@ -29,6 +35,93 @@ window.sbdslCss = new Promise(function (done) {
   });
   setTimeout(done, 10000);
 });
+
+// Rounds 132 and 133 (speed). Something to read straight away, before any other script has arrived:
+//  1. Netlify sends the page already drawn (netlify/functions/page), so it only has to be shown: <html data-drawn>;
+//  2. if it could not, or for someone who is logged in, the page as it looked last time on this device, kept when a page
+//     has finished drawing (core/snapshot.js). Only for three days, never from an older version of the website, and a
+//     logged-in person's only for that same person (logging out removes it).
+// The real page is drawn over it, in place, as soon as it is ready (main.js).
+// And, for visitors: /data/start, everything the page needs from the database in one file (js/core/start-data.js).
+window.sbdslSaved = null;
+try {
+  var here = location.pathname, root = document.documentElement, drawn = root.hasAttribute("data-drawn"), member = "";
+  for (var n = 0; n < localStorage.length; n++) {
+    var key = localStorage.key(n);
+    if (/^sb-.+-auth-token$/.test(key)) { try { member = JSON.parse(localStorage.getItem(key)).user.id; } catch (e) { member = "?"; } }
+  }
+  var el = function (id) { return document.getElementById(id); };
+  if (!member && !/^\/(admin|my|login|scorecard|cup-scorecard|scoreboard|unsubscribe)(\/|$)/.test(here)) {
+    var ask = function () { window.sbdslStart = fetch("/data/start?p=" + (here === "/" ? "home" : "page")).then(function (r) {
+      return r.ok && /^text\/plain/.test(r.headers.get("content-type") || "") ? r.text() : ""; }).catch(function () { return ""; }); };
+    if (drawn) window.sbdslCss.then(ask); else ask();
+  }
+  var snap = location.search || location.hash || (drawn && !member) ? null : JSON.parse(localStorage.getItem("sbds-snap:" + here) || "null");
+  if (snap && (snap.build !== document.currentScript.src || (snap.member || "") !== member || Date.now() - snap.at > 3 * 864e5)) snap = null;
+  if (snap) {
+    for (var id in snap.parts) el(id).innerHTML = snap.parts[id];
+    var view = el("view");
+    view.className = snap.view; view.dataset.layout = snap.layout; view.dataset.section = snap.section;
+    el("shell").className = snap.shell; document.body.dataset.page = snap.page; root.dataset.section = snap.root;
+    ["sb-navover", "sb-has-quick"].forEach(function (c) { root.classList.remove(c); });
+    snap.html.forEach(function (c) { root.classList.add(c); });
+  } else if (drawn && member && here === "/") {
+    // A logged-in person's home page is their own: not the one every visitor gets.
+    ["ticker", "site-header", "view", "side", "site-find", "site-footer"].forEach(function (id) { el(id).innerHTML = ""; });
+    ["sb-navover", "sb-has-quick"].forEach(function (c) { root.classList.remove(c); });
+    root.removeAttribute("data-drawn"); drawn = false;
+  }
+  if (snap || drawn) {
+    window.sbdslSaved = here;
+    [].forEach.call(document.querySelectorAll("link[data-brand-font]"), function (l) { l.media = "all"; });
+    window.sbdslCss.then(function () {
+      if (window.sbdslStarted) return;
+      root.classList.add("sb-css", "sb-started"); el("boot").classList.add("off");
+      // The few sizes that can only be measured on the screen itself (the same as main.js and pages/home.js do).
+      var bar = document.querySelector(".sb-header"), h = bar ? bar.offsetHeight : 0, top = document.querySelector(".sb-fh"), strip = document.querySelector(".sb-strip");
+      if (h) root.style.setProperty("--header-h", h + "px");
+      if (top) {
+        if (strip) top.style.setProperty("--fh-strip", strip.offsetHeight + "px");
+        if (h) top.style.setProperty("--hdr-h", h + "px");
+        var tall = 0; [].forEach.call(top.querySelectorAll(".sb-fh__inner"), function (x) { tall = Math.max(tall, x.offsetHeight); });
+        top.style.setProperty("--fh-body", tall + "px");
+      }
+      // Each picture fetched at the size it is shown (fitImages in core/dom.js).
+      [].map.call(document.querySelectorAll("img[data-fit]"), function (x) { return [x, x.clientWidth, x.clientHeight]; }).forEach(function (a) {
+        if (a[1] || a[2]) { a[0].sizes = Math.ceil(Math.max(a[1], a[2] * 1.5)) + "px"; a[0].removeAttribute("data-fit"); }
+      });
+    });
+  }
+} catch (e) {}
+
+// Round 133: on a page Netlify has already drawn, the website's scripts start once the page is on the screen (see fill() in
+// netlify/edge-functions/social.js). On its own, so that nothing above can keep them from starting.
+(function () {
+  var main = document.querySelector("script[data-main]"), begun = false;
+  if (!main) return;
+  function start() {
+    if (begun) return;
+    begun = true;
+    [].forEach.call(document.querySelectorAll("link[data-later]"), function (l) { l.rel = l.getAttribute("data-later"); });
+    var s = document.createElement("script"); s.type = "module"; s.src = main.getAttribute("data-main"); document.body.appendChild(s);
+  }
+  window.sbdslCss.then(function () { requestAnimationFrame(function () { setTimeout(start, 0); }); setTimeout(start, 300); });
+})();
+
+// Round 133: a button pressed while the page is already showing but its scripts are still on their way is not lost: it is
+// pressed again as soon as they have arrived. (Links work from the first moment.)
+document.addEventListener("click", function (e) {
+  var b = !window.sbdslStarted && window.sbdslSaved && e.isTrusted && e.target.closest && e.target.closest("button");
+  if (!b || b.closest(".boot, form")) return;
+  var name = [].filter.call(b.attributes, function (a) { return a.name.indexOf("data-") === 0 || a.name === "aria-label" || a.name === "id"; })
+    .map(function (a) { return "[" + a.name + "=" + JSON.stringify(a.value) + "]"; }).join("");
+  if (!name) return;
+  e.preventDefault(); e.stopPropagation();
+  var tries = 0, again = setInterval(function () {
+    if (window.sbdslStarted || ++tries > 200) clearInterval(again);
+    if (window.sbdslStarted) { try { document.querySelector("button" + name).click(); } catch (x) {} }
+  }, 60);
+}, true);
 
 // Round 116 (speed): open the connection to the database straight away (its address is remembered from the last
 // visit), so the first question the page asks does not wait for a new connection to be set up.

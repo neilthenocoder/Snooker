@@ -2669,7 +2669,7 @@ html:not(#x) body:not(#sb) .sb-strip__ctrl .sb-icon-btn { width: 44px; height: 4
 .title-season { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; min-width: 0; margin-bottom: 20px; }
 html body .title-season h1 { margin: 0; }
 .title-plain .title-season { margin-bottom: 0; }
-.season-pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--red-tint); color: var(--red); font-size: 13px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+.season-pill { display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 999px; background: var(--red-tint); color: #B4001F; font-size: 13px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
 
 /* 5. League tables: a gap between the W and L squares under Form. */
 html:not(#x) body:not(#sb) .lt-form, html:not(#x) body:not(#sb) .lt-form .form-chips { display: inline-flex !important; gap: 6px !important; }

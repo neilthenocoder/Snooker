@@ -3,6 +3,7 @@
 export const ROUTES = [
   ["/", "home"],
   ["/fixtures", "fixtures"],
+  ["/teams", "fixtures"],           // round 132: people type it (and old links use it) — the Fixtures page is the wall of teams
   ["/team/:slug", "team"],
   ["/match/:id", "match"],
   ["/venues", "venues"],

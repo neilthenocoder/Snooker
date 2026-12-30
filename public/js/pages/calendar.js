@@ -86,11 +86,18 @@ export default async function calendar(view, { query }) {
       </div></article>`;
   };
 
+  // Round 132: the whole season in full was fifty screens long on a phone. The months gone by are folded to one line
+  // each, and open when they are pressed (here or in the strip). One team's season is short, so it is shown in full.
+  const opened = new Set([month]);
+  const folded = (m) => !teamId && m < today.slice(0, 7) && !opened.has(m);
   const draw = () => {
     const mine = events.filter(shown);
     const byMonth = new Map(months.map((m) => [m, new Map()]));
     for (const e of mine) { const d = dayOf(e), days = byMonth.get(d.slice(0, 7)); if (days) (days.get(d) ?? days.set(d, []).get(d)).push(e); }
     mount($("[data-cal]", view), html`${months.map((m) => { const days = [...byMonth.get(m)];
+      const name = MONTHS[Number(m.slice(5)) - 1], count = days.reduce((n, [, list]) => n + list.filter((e) => e.kind === "league" || e.kind === "cup").length, 0);
+      if (days.length && folded(m)) return html`<section class="cal-month folded" id="month-${m}" data-month-section="${m}">
+        <h2><button type="button" class="cal-unfold" data-unfold="${m}" aria-expanded="false"><span>${name} ${m.slice(0, 4)}</span><small>${count ? `Show ${count} match${count === 1 ? "" : "es"}` : "Show"}</small></button></h2></section>`;
       return html`<section class="cal-month" id="month-${m}" data-month-section="${m}">
         <h2>${MONTHS[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</h2>
         ${days.length ? days.map(([d, list]) => html`<div class="cal-day-group ${d === today ? "today" : d < today ? "past" : ""}" data-day="${d}">
@@ -111,7 +118,9 @@ export default async function calendar(view, { query }) {
   };
   let lockUntil = 0, pressed = null;   // while the page is scrolling to a month that was pressed, the scroll-follower keeps still
   const go = (m, smooth = true) => {
-    month = m; pressed = m; strip(); centreStrip(smooth);
+    month = m; pressed = m;
+    if (folded(m)) { opened.add(m); draw(); } else strip();
+    centreStrip(smooth);
     const sec = document.getElementById(`month-${m}`);
     if (sec) {
       const top = sec.getBoundingClientRect().top + window.scrollY - ($(".cal-top", view)?.getBoundingClientRect().bottom ?? 0) - 8;
@@ -159,6 +168,8 @@ export default async function calendar(view, { query }) {
   const onClick = (e) => {
     const mBtn = e.target.closest("[data-month]");
     if (mBtn) return go(mBtn.dataset.month);
+    const un = e.target.closest("[data-unfold]");
+    if (un) { const m = un.dataset.unfold; go(m); return document.querySelector(`#month-${m} a`)?.focus({ preventScroll: true }); }
     if (e.target.closest("[data-today]")) return goToday(true);
     const step = e.target.closest("[data-step]");
     if (step) { const next = months[months.indexOf(month) + Number(step.dataset.step)]; if (next) go(next); return; }

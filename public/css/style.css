@@ -1110,6 +1110,7 @@ table.data tbody tr.imp-row-error td { background: var(--soft) !important; }
 /* ── loading screen: black, with the logo pulsing in the middle ── */
 .boot { position: fixed; inset: 0; z-index: 200; background: #000; display: grid; place-items: center; transition: opacity .35s ease, visibility .35s; }
 .boot img { width: min(180px, 42vw); max-height: 42vh; object-fit: contain; animation: bootPulse 1.3s ease-in-out infinite; }
+.boot img[hidden] { display: none; }      /* round 133: the "img" rule at the top showed it all the same, as an empty box */
 .boot.done { opacity: 0; visibility: hidden; pointer-events: none; }
 @keyframes bootPulse { 0%, 100% { transform: scale(.92); opacity: .65; } 50% { transform: scale(1.06); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boot img { animation: none; } }
@@ -2504,6 +2505,11 @@ a.res-score.done:hover { color: #fff; filter: brightness(1.4); }
 .cal-tools { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
 .cal-month { scroll-margin-top: calc(var(--header-h) + 76px); padding-top: 14px; }
 .cal-month > h2 { margin: 0 0 14px; padding-bottom: 8px; border-bottom: 3px solid var(--ink); font-size: 24px; }
+.cal-month.folded > h2 { margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+.cal-unfold { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 8px 2px; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.cal-unfold small { flex: none; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.cal-unfold small::after { content: " ▾"; }
+.cal-unfold:hover small { color: var(--ink); text-decoration: underline; }
 .cal-day-group { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .cal-day-group.past .cal-tile { background: #77766d; }
 .cal-day-group.past .cal-tile small { color: #fff; }

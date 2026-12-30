@@ -9,7 +9,7 @@
 //  Anything else gets the standard boxes (components.js: sidebar()).
 // ─────────────────────────────────────────────────────────────
 import { html, fmtDate, safeHref } from "./dom.js";
-import { loadCompetitions, competitionBreaks, table } from "./api.js";
+import { loadCompetitions, knownCompetitionBreaks, table } from "./api.js";
 import { buildBracket } from "./bracket.js";
 import { cupResults } from "./context.js";
 import { sidebar, panel, newsMini, breaksBox, leagueTablePanel, urls, outcomeTag } from "./components.js";
@@ -27,7 +27,7 @@ export async function contextSidebar(ctx, news, box, { page, group, about }) {
     const comps = c ? [c] : data.competitions.filter((x) => !x.season_id || x.season_id === ctx.season?.id);
     const ids = new Set(comps.map((x) => x.id));
     const matches = data.matches.filter((m) => ids.has(m.competition_id));
-    const breaks = (await competitionBreaks(matches.map((m) => m.id)).catch(() => []))
+    const breaks = (await knownCompetitionBreaks(matches.map((m) => m.id)).catch(() => []))
       .map((b) => ({ ...b, player: players.find((p) => p.id === b.player_id), when: matches.find((m) => m.id === b.match_id)?.starts_at }))
       .filter((b) => b.player).sort((x, y) => y.value - x.value);
     const results = (await cupResults().catch(() => [])).filter((r) => (c ? r.title === c.name : true)).slice(0, 5);

@@ -95,6 +95,10 @@ export const teamLink = (team, strong = false) =>
 
 export const statusBadge = (status) => html`<span class="status ${status}">${String(status).replace("_", " ")}</span>`;
 
+/** A match's status in words a visitor uses (the dashboard keeps the officers' own words). Round 132. */
+const MATCH_STATUS = { scheduled: "To be played", in_progress: "Being played", submitted: "Result in, waiting for the league to check it", approved: "Final result", postponed: "Postponed" };
+export const matchStatus = (status) => html`<span class="status ${status}">${MATCH_STATUS[status] ?? String(status ?? "").replace("_", " ")}</span>`;
+
 /** Signed handicap: +16, -14, 0. */
 /** "Not updated yet" when the league hasn't set one (real data, round 27). */
 export const handicapText = (h) => (h === null || h === undefined || h === "" ? NOT_UPDATED : Number(h) > 0 ? `+${h}` : String(h));
@@ -196,7 +200,9 @@ export const tile = (title, text, href, cls = "") =>
 
 /** The small round picture for an article (its circle image, or its main image). */
 /** The longest headline (Rich, round 22): the home page banner keeps a headline to three lines. */
-export const HEADLINE_MAX = 70;
+// Round 132: 70 was cutting headlines off in the middle of a word ("…Edge Thrilling Cont"). The banner has room for
+// more: 70 is now the advice, and 120 the limit.
+export const HEADLINE_MAX = 120, HEADLINE_GOOD = 70;
 export const articleThumb = (a) => a.circle_image_url || a.image_url;
 
 export function articleCard(a) {
@@ -597,7 +603,7 @@ export function resultsList(ctx, fixtures, { scoreFn = (f) => resultText(ctx, f)
 // ── galleries & quotes ────────────────────────────────────────
 /** Picture grid; clicking a picture opens it full size (see main.js). */
 export const gallery = (urls = []) => (urls?.length
-  ? html`<div class="gallery">${urls.map((u) => html`<button type="button" class="gallery-item" data-lightbox="${u}"><img src="${u}" alt="" loading="lazy"></button>`)}</div>`
+  ? html`<div class="gallery">${urls.map((u, i) => html`<button type="button" class="gallery-item" data-lightbox="${u}" aria-label="Open picture ${i + 1} of ${urls.length}"><img src="${u}" alt="" loading="lazy"></button>`)}</div>`
   : "");
 
 /** The dark CueView block: `qa` is [{ label, answer, long? }]. Used on player pages and news articles. */

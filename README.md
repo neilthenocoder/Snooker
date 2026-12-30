@@ -225,7 +225,7 @@ When an officer is logged in, public pages show an **Edit this page** button (bo
 **Admin → Import from CSV** brings in old seasons. For each kind of file the page lists the column headings, has a **template** to download, checks the file and shows exactly what will happen before anything is saved. Do them in this order:
 
 1. **Teams** — `Team, League, Venue, Playing`
-2. **Players** — `Name, Team, Position, Handicap, Birthday`
+2. **Players** — `Name, Team, Position, Handicap`
 3. **Fixtures & results** — `Season, League, Date, Time, Home, Away, Venue, Score` (or `Home score` / `Away score`), `Status`. One row per match with the final score. A season that doesn't exist yet is created; a team that no longer exists is created as a *past team* (kept for the history, left out of this season's lists).
 4. **Full scorecards** — `Season, League, Date, Home, Away, Frame, Home player, Home points, Away player, Away points, Home breaks, Away breaks`. One row per frame: this is what gives players their history, rankings and breaks for old seasons.
 
@@ -671,6 +671,9 @@ Typical use (a round drawn before the round before has finished): set the round'
 - **Colours**: yellow for the switch you are on and “see all” buttons; green ticks and icons; blue buttons in My Snooker settings and the dashboard; red only for warnings, counts and Delete. All of round 116's styling is the last block of `public/css/sb.css`.
 - **News feed**: `/feed.xml` (`netlify/edge-functions/seo-files.js`).
 - **Speed**: after adding, removing or renaming a script file run `node scripts/modulepreload.mjs` — it rewrites the list of files in `public/index.html` that the browser fetches together. Nothing breaks if it is forgotten; the page just starts a little slower.
+- **Speed (round 132)**: visitors who are not logged in get their first answers in one file, `/data/start` (`netlify/edge-functions/start-data.js`, used by `js/core/start-data.js`). Its questions must be written exactly as `js/core/api.js` writes them; if you change one there, change it in both. A question that no longer matches is simply asked the ordinary way, so nothing breaks. `js/core/snapshot.js` and `js/boot.js` show a returning visitor the page as it looked last time while the real one loads. While Netlify builds, `scripts/minify.mjs` also puts the scripts and styles at an address that changes with every version (`/v/…`), so browsers can keep them.
+- **Pages sent already drawn (round 133)**: `netlify/functions/page/page.mjs` runs the website's own scripts on the server (joined together by `scripts/site-code.mjs` during the build) and `netlify/edge-functions/social.js` puts the result into the page it sends. Netlify keeps each page for a minute, then serves the kept one while it draws a newer one. It sees only what a visitor who is not logged in sees and can't change anything. If a page can't be drawn, the phone draws it as before. So page code must not depend on sizes or on a real browser to put its words on the page. A page that is personal, or different for every visitor, belongs in `NOT_DRAWN` (social.js) and stays out of `PAGES` (page.mjs).
+- **Empty pages (round 132)**: `js/core/empties.js` keeps sample sponsors, social buttons with no page behind them, placeholder info pages and empty lists (Marketplace, Hall of Fame, Downloads, Merchandise, Meetings, Sponsorship, Rules) out of the menus, footer and League page for visitors until they have content.
 
 ## 3zh. Round 117: live cards, header backgrounds, the dashboard's phone bar
 
@@ -985,7 +988,7 @@ When you get new code files:
 
 Players' names, scores and breaks are public, as they are on the current site. Login emails are only visible to the admin. The contact details typed into the entry form are only visible to the competition secretary and the admins. A team sheet is only visible to its own captains until the day of the match.
 
-**Birthdays.** A player's date of birth, if one is filled in, is shown on their page with their age. That is personal information: the committee should decide whether the league wants it public, and tell players it is optional. Leaving the box empty hides both.
+**Birthdays.** Since round 132 the website no longer asks players for their birthday, imports it or shows it. The date of birth box under Admin → Players is only for someone who has passed away (their tribute shows the year). Don't fill it in for anyone else: like the rest of the players list, it can be read by anyone who knows how to ask the database.
 
 The entry form and the CueView form are open to anyone (no login), like a paper form on a club noticeboard: someone could enter another player's name. Nothing happens until an officer approves it, so a bogus entry is simply removed, or lapses on its own.
 

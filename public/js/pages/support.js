@@ -18,6 +18,7 @@ import { loginWall } from "../core/login-wall.js";
 const crumbs = (last) => breadcrumb([["Home", "/"], ["Help", "/page/help"], ...(last ? [["Contact the league", "/support"], [last]] : [["Contact the league"]])]);
 
 export default async function supportPage(view, { params, user }) {
+  setTitle(params.token ? "Your request" : "Contact the league");
   if (!user) return loginWall(view, { crumbs: crumbs(), title: params.token ? "Log in to see your request" : "Log in to contact the league",
     text: params.token ? "Log in to read the league's answer to your request and reply to it." : "Questions and problems go to the league from your own login, so the right person can answer you — and you can follow every request here." });
   if (params.token) return thread(view, params.token, user);

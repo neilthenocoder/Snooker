@@ -16,7 +16,7 @@
 //  Change a number below and the whole site follows.
 // ─────────────────────────────────────────────────────────────
 import { html, fmtDate } from "./dom.js";
-import { loadCompetitions, competitionBreaks, currentCompetitions } from "./api.js";
+import { loadCompetitions, knownCompetitionBreaks, currentCompetitions } from "./api.js";
 import { frameWinner, isCounted, RULES } from "./rules.js";
 import { winnerSide, walkoverSide } from "./bracket.js";
 
@@ -71,7 +71,7 @@ export async function loadForm(ctx, compsLoaded = null) {
     || (!c.season_id && ctx.season?.is_current && !!seasonStart && String(m.starts_at ?? "") >= seasonStart));
   const compById = new Map(comps.competitions.map((c) => [c.id, c]));
   const played = comps.matches.filter((m) => compById.has(m.competition_id) && inSeason(compById.get(m.competition_id), m) && winnerSide(m) && !walkoverSide(m) && m.entry_a && m.entry_b);
-  const cBreaks = played.length ? await competitionBreaks(played.map((m) => m.id)).catch(() => []) : [];
+  const cBreaks = played.length ? await knownCompetitionBreaks(played.map((m) => m.id)).catch(() => []) : [];
   const now = new Date().toISOString();
 
   const players = new Map(), teams = new Map();
