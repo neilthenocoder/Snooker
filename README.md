@@ -225,7 +225,7 @@ When an officer is logged in, public pages show an **Edit this page** button (bo
 **Admin → Import from CSV** brings in old seasons. For each kind of file the page lists the column headings, has a **template** to download, checks the file and shows exactly what will happen before anything is saved. Do them in this order:
 
 1. **Teams** — `Team, League, Venue, Playing`
-2. **Players** — `Name, Team, Position, Handicap, Birthday`
+2. **Players** — `Name, Team, Position, Handicap`
 3. **Fixtures & results** — `Season, League, Date, Time, Home, Away, Venue, Score` (or `Home score` / `Away score`), `Status`. One row per match with the final score. A season that doesn't exist yet is created; a team that no longer exists is created as a *past team* (kept for the history, left out of this season's lists).
 4. **Full scorecards** — `Season, League, Date, Home, Away, Frame, Home player, Home points, Away player, Away points, Home breaks, Away breaks`. One row per frame: this is what gives players their history, rankings and breaks for old seasons.
 
@@ -985,7 +985,7 @@ When you get new code files:
 
 Players' names, scores and breaks are public, as they are on the current site. Login emails are only visible to the admin. The contact details typed into the entry form are only visible to the competition secretary and the admins. A team sheet is only visible to its own captains until the day of the match.
 
-**Birthdays.** A player's date of birth, if one is filled in, is shown on their page with their age. That is personal information: the committee should decide whether the league wants it public, and tell players it is optional. Leaving the box empty hides both.
+**Birthdays.** Since round 132 the website no longer asks players for their birthday, imports it or shows it. The date of birth box under Admin → Players is only for someone who has passed away (their tribute shows the year). Don't fill it in for anyone else: like the rest of the players list, it can be read by anyone who knows how to ask the database.
 
 The entry form and the CueView form are open to anyone (no login), like a paper form on a club noticeboard: someone could enter another player's name. Nothing happens until an officer approves it, so a bogus entry is simply removed, or lapses on its own.
 

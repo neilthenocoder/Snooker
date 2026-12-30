@@ -77,7 +77,7 @@ const ALL_WORD = { "/fixtures": "All fixtures", "/league": "League tables", "/co
  * The menu's markup. `menu` = the menu buttons (Admin → Website → Menu), `more` = the extra links,
  * `acct` = the account rows (already drawn), `extras` = { socials, installable, noLogin, brand }.
  */
-export function appMenu({ menu, more, user, name = "", role = "", initials = "", acct = "", logoutIcon = "", socials = [], installable = false, noLogin = false, navSection = () => "" }) {
+export function appMenu({ menu, more, user, name = "", role = "", initials = "", acct = "", logoutIcon = "", socials = [], installable = false, noLogin = false, navSection = () => "", show = () => true }) {
   // Which extra links go under which part; the rest under "More pages".
   const used = new Set();
   const screens = [];
@@ -90,7 +90,7 @@ export function appMenu({ menu, more, user, name = "", role = "", initials = "",
     if (!fam) return link();
     // The standard pages of this part, plus any extra link (from Admin) that belongs here; skip any the admin removed from More.
     const extra = more.filter((l) => fam.also.test(l.href) && !used.has(l.href));
-    const std = fam.pages.filter(([, h]) => !extra.some((l) => l.href === h) && !menu.some((m) => m.href === h));
+    const std = fam.pages.filter(([, h]) => show(h) && !extra.some((l) => l.href === h) && !menu.some((m) => m.href === h));
     const list = [...extra.map((l) => [l.label, l.href]), ...std].filter(([, h], i, a) => a.findIndex(([, x]) => x === h) === i);
     for (const [, h] of list) used.add(h);
     const id = `p${screens.length}`;

@@ -4,8 +4,14 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.109.0";
+export const SITE_VERSION = "1.110.0";
 export const CHANGES = [
+  "Round 132 — Headlines are no longer cut off at 70 characters: 70 is the advice, 120 the limit (headlines already cut short need typing again)",
+  "Nothing empty on show: the sample sponsors, social media buttons with no page behind them, and pages with nothing on them yet stay out of the footer, the menus and the League page until there is something to see. Logged in, every page is still listed",
+  "Calendar: the months gone by fold to one line each; press one to open it",
+  "Players' birthdays are no longer asked for, imported or shown",
+  "Shared links and search results: every standard page, team, player, competition, venue, league and info page has a title and description of its own; /teams goes to Fixtures; pages that don't exist are kept out of search engines",
+  "Match pages say Final result, To be played… instead of approved and scheduled",
   "Round 131 (Rich, 24 December) — one colour rule across the site: green is winning, won, still in or current; red is lost or out; grey is level. Handicaps (+ green, - red, 0 grey), frame history, competition standings, a team's last scores and the featured cup all follow it",
   "Rankings: up, down and level arrows since last week, on the home page, the full rankings, league, team and My Snooker pages",
   "Team badges: no longer stretched or out of place on Next up, Next match and Team of the month",

@@ -99,7 +99,7 @@ function block(b, ctx) {
     case "divider": return row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-top:1px solid #e1e1e1;font-size:0;line-height:0;height:1px;">&nbsp;</td></tr></table>`, "10px 32px 18px");
     case "spacer": return `<tr><td style="height:${Math.min(80, Math.max(8, Number(b.size) || 24))}px;font-size:0;line-height:0;">&nbsp;</td></tr>`;
     case "social": {
-      const links = SOCIAL.map(([key, name, letter, bg]) => [emailHref(site?.[key]), name, letter, bg]).filter(([h]) => h);
+      const links = SOCIAL.map(([key, name, letter, bg]) => [emailHref(site?.[key]), name, letter, bg]).filter(([h]) => h && !/^https?:\/\/[^/]+\/?$/i.test(h));   // round 132: not a bare facebook.com
       if (!links.length) return "";
       return row(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:6px auto 18px;"><tr>${links.map(([h, name, letter, bg]) =>
         `<td style="padding:0 5px;"><a href="${esc(h)}" title="${name}" style="display:inline-block;width:36px;height:36px;line-height:36px;border-radius:18px;background:${bg};color:#ffffff;font:bold 13px/36px ${FONT};text-align:center;text-decoration:none;">${letter}</a></td>`).join("")}</tr></table>`);

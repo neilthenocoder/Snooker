@@ -39,16 +39,28 @@ function meta(name, content, attr = "name") {
   el.setAttribute("content", content);
 }
 
+/** The address search engines should list for this page: no ?season= or the like, and one address where two show the same page. */
+export function setCanonical(path) {
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (path == null) return link?.remove();
+  if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.append(link); }
+  link.href = `${location.origin}${path === "/teams" ? "/fixtures" : path}`;
+}
+let sentPath = typeof location === "undefined" ? null : norm(location.pathname);   // the page Netlify filled in (social.js); null once we have moved on
+
 /** After a page has drawn: its own title and description (if it has them), the language, and "don't index" when ticked. */
-export async function applySeo(site, path) {
+export async function applySeo(site, path, { missing = false } = {}) {
   document.documentElement.lang = site?.site_language || "en-GB";
   const row = await seoFor(path);
   const siteText = String(site?.social_description ?? "").trim();
   if (row?.title) document.title = row.title;
   else if (norm(path) === "/" && String(site?.social_title ?? "").trim()) document.title = site.social_title.trim();
-  const text = String(row?.description ?? "").trim() || siteText;
+  setCanonical(missing ? null : path.replace(/\/+$/, "") || "/");
+  // Round 132: the page Netlify sends already has a description of its own; keep it until the reader moves to another page.
+  if (sentPath !== norm(path)) sentPath = null;
+  const text = String(row?.description ?? "").trim() || (sentPath ? "" : siteText);
   if (text) { meta("description", text); meta("og:description", text, "property"); }
   meta("og:title", document.title, "property");
-  meta("robots", row?.noindex ? "noindex, nofollow" : null);
+  meta("robots", row?.noindex || missing ? "noindex, nofollow" : null);
 }
 export const siteTitle = (site) => String(site?.social_title ?? "").trim() || SITE.name;

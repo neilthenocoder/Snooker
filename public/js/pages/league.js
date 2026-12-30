@@ -1,6 +1,7 @@
 import { html, mount } from "../core/dom.js";
 import { table } from "../core/api.js";
 import { breadcrumb, urls } from "../core/components.js";
+import { checkEmpties, hasContent, isPlaceholderPage } from "../core/empties.js";
 import { setTitle, adminEdit } from "../core/router.js";
 
 // Built-in sections first, then every page from the admin "Pages" section.
@@ -69,13 +70,16 @@ const lgCard = (title, text, href, key) => html`<a class="lg-card" href="${href}
   <span class="lg-body"><b>${title}</b>${text ? html`<small>${text}</small>` : ""}</span>
   <i class="lg-go" aria-hidden="true">→</i></a>`;
 
-export default async function league(view) {
+export default async function league(view, { user } = {}) {
   setTitle("Our League");
   adminEdit("pages", null, { label: "Edit info pages" });
-  const [pages, leagues] = await Promise.all([table("pages", "sort"), table("leagues", "sort")]);
+  const [allPages, leagues] = await Promise.all([table("pages", "sort"), table("leagues", "sort"), checkEmpties().catch(() => {})]);
+  // Round 132: no cards for pages with nothing on them yet (logged in, every card is there).
+  const pages = user ? allPages : allPages.filter((p) => !isPlaceholderPage(p));
+  const shown = BUILT_IN.filter(([, , href]) => user || hasContent(href));
   const builtIn = new Set(BUILT_IN.map(([title]) => title.toLowerCase()));
   const tiles = [
-    ...BUILT_IN,
+    ...shown,
     ...leagues.map((l) => [l.name, "Full table, player rankings and breaks", urls.standings(l)]),
     ...leagues.filter((l) => l.shield_team_id).map((l) => [l.shield_name || `${l.name} Runabout Shield`, "Who holds it, who has won it most, and where it has been", urls.shield(l)]),
     // Info pages — except the sets of rules (they are the tabs of the Rules page) and any with the same name as a built-in tile.

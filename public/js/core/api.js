@@ -35,6 +35,13 @@ export function table(name, order = "id") {
   return cache.get(name);
 }
 
+/** Is there anything at all in a table? (Asks for one row's id, nothing more — core/empties.js.) */
+export async function anyRows(name, where = {}) {
+  let q = db.from(name).select("id");
+  for (const [k, v] of Object.entries(where)) q = q.eq(k, v);
+  return (await run(q.limit(1))).length > 0;
+}
+
 export function invalidate() { cache.clear(); }
 
 // ── generic writes (used by the admin dashboard) ─────────────────

@@ -122,7 +122,6 @@ export default async function player(view, { params, user }) {
     ["Frames won", seasonRows.reduce((n, r) => n + r.won, 0)],
   ];
 
-  const age = p.birth_date ? Math.floor((Date.now() - new Date(p.birth_date)) / 3.15576e10) : null;
   const gone = p.status === "deceased", tag = PLAYER_TAG[p.status];
   // Past teams: worked out from results, plus anything typed in for the years before this website.
   const pastTeams = [...new Set([...seasonRows.map((r) => r.team).filter((t) => t && t !== "–" && t !== team?.name),
@@ -177,7 +176,7 @@ export default async function player(view, { params, user }) {
   const about = [
     ...(pastTeams.length ? [["Past teams", pastTeams.join(", ")]] : []),
     ...(p.cueview?.hand ? [["Left or right handed", p.cueview.hand]] : []),
-    ...(gone ? (lifeYears(p) ? [["Years", lifeYears(p)]] : []) : p.birth_date ? [["Birthday", fmtDate(p.birth_date)], ["Age", age]] : []),
+    ...(gone ? (lifeYears(p) ? [["Years", lifeYears(p)]] : []) : []),
   ];
 
   mount(view, html`<div class="wrap stack pp-page">

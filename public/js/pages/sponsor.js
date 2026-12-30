@@ -3,6 +3,7 @@ import { html, mount } from "../core/dom.js";
 import { table } from "../core/api.js";
 import { markup } from "../core/markup.js";
 import { breadcrumb, urls } from "../core/components.js";
+import { realSponsors } from "../core/empties.js";
 import { setTitle, adminEdit } from "../core/router.js";
 import notFound from "./not-found.js";
 
@@ -19,7 +20,7 @@ export default async function sponsor(view, { params }) {
     ["Email", s.email && html`<a href="mailto:${s.email}">${s.email}</a>`],
     ["Website", site && html`<a href="${site}" target="_blank" rel="noopener">${site.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</a>`],
   ].filter(([, v]) => v);
-  const others = all.filter((x) => x.id !== s.id);
+  const others = realSponsors(all).filter((x) => x.id !== s.id);
   mount(view, html`<div class="wrap stack">
     <div>${breadcrumb([["Home", "/"], ["Our sponsors"], [s.name]])}
       <div class="sponsor-head">

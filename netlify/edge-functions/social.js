@@ -8,6 +8,8 @@
 //      its headline, intro and picture;
 //    • a page with its own settings under Admin → Website → SEO (Rich, round 22): its title,
 //      description and picture, and "noindex" when it is kept out of search engines;
+//    • the standard pages, and each team, player, competition, venue, league table and info page (round 132): a
+//      title and a sentence of their own, so a shared link says what it opens;
 //    • every other page: Admin → Website → SEO → Site settings (the same as Site settings → Sharing).
 //  The page's language (<html lang="…">) comes from there too.
 //  It also fills in the icons a phone uses for "Add to Home Screen" and an installed app
@@ -73,12 +75,67 @@ const settings = remembered(async (c) => (await rows(c, "settings?select=*&limit
 const seoRows = remembered(async (c) => { const r = await rows(c, "seo_pages?select=*"); return Array.isArray(r) ? r : []; });
 const norm = (path) => (String(path || "/").replace(/\/+$/, "") || "/").toLowerCase();
 
+// Round 132: what each standard page is called and what is on it. (Admin → SEO still wins where it has been filled in.)
+const PAGES = {
+  "/news": ["News", "The latest news, match reports and competition results from the league."],
+  "/fixtures": ["Fixtures", "Every team in the league, with its fixtures and results."],
+  "/results": ["Results", "The latest league and cup results, frame by frame."],
+  "/league": ["Our League", "League tables, players, handicaps, venues, rules and past seasons."],
+  "/tables": ["League tables", "This season's tables for every league."],
+  "/competitions": ["Competitions", "The league's cups and knockouts: draws, results and round dates."],
+  "/live": ["Live scores", "Matches being played now, and what is coming up next."],
+  "/scoreboard": ["Live scoreboard", "Matches scored ball by ball, as they happen."],
+  "/calendar": ["Calendar", "Every league match, cup round and key date, month by month."],
+  "/players": ["Our Players", "Every team's players, with their results, breaks and rankings."],
+  "/seasons": ["Seasons", "Fixtures, results, tables, rankings and breaks for every season."],
+  "/archive": ["Season archive", "The roll of honour: past seasons' champions, tables and highest breaks."],
+  "/handicaps": ["Handicaps", "Every player's current handicap."],
+  "/form": ["Form guide", "Who is in form: every player and team marked out of 10 from their last six matches."],
+  "/venues": ["Venues", "The clubs and venues the league plays at, and how to find them."],
+  "/rules": ["Rules", "The league's rules and the rules of the game."],
+  "/meetings": ["Meetings", "The AGM and committee meetings: dates, agendas and minutes."],
+  "/presentation": ["Presentation night", "The winners and runners-up of every league and competition."],
+  "/season-review": ["Season review", "The season at a glance: honours, top players and the numbers."],
+  "/wrapped": ["Season wrapped", "The season in numbers."],
+  "/in-memoriam": ["Sadly no longer with us", "Remembering the players and friends the league has lost."],
+  "/hall-of-fame": ["Hall of Fame", "The players, teams and moments that made the league."],
+  "/marketplace": ["Marketplace", "Cues, cases and kit for sale between players."],
+  "/merchandise": ["Merchandise", "League shirts and more, and how to order."],
+  "/downloads": ["Downloads", "Posters, rules and forms to print."],
+  "/sponsorship": ["Sponsor the league", "How a business can support local snooker."],
+  "/enter": ["Enter a competition", "Sign up for the league's competitions."],
+  "/cueview": ["Send in your CueView", "Players: answer the CueView questions for your own player page."],
+  "/support": ["Contact the league", "Send the league a question or a problem."],
+  "/newsletter": ["Newsletter", "Sign up to the league's newsletter."],
+};
+PAGES["/teams"] = PAGES["/fixtures"];
+// Pages about one thing: the address → [the table, the columns, how to say it].
+const ABOUT = {
+  team: ["teams", "name,logo_url", (r) => [r.name, `${r.name}: fixtures, results, squad and league position.`, r.logo_url]],
+  player: ["players", "full_name,avatar_url", (r) => [r.full_name, `${r.full_name}: results, breaks, ranking and competitions.`, r.avatar_url]],
+  competition: ["competitions", "name", (r) => [r.name, `${r.name}: the draw, results and round dates.`]],
+  draw: ["competitions", "name", (r) => [`${r.name} draw`, `${r.name}: the draw, results and round dates.`]],
+  venue: ["venues", "name", (r) => [r.name, `${r.name}: address, directions and the teams that play there.`]],
+  standings: ["leagues", "name", (r) => [r.name, `${r.name}: the full table, player rankings and breaks.`]],
+  page: ["pages", "title,summary", (r) => [r.title, r.summary]],
+};
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** [title, text, picture] for a page about one team, player… or null. */
+async function about(c, path) {
+  const m = path.match(/^\/(\w+)\/([^/]+)$/), kind = m && Object.hasOwn(ABOUT, m[1]) ? ABOUT[m[1]] : null;
+  if (!kind) return null;
+  const [table, cols, say] = kind, key = decodeURIComponent(m[2]);
+  const [r] = await rows(c, `${table}?select=${cols}&${UUID.test(key) ? "id" : "slug"}=eq.${encodeURIComponent(key)}&limit=1`);
+  return r ? say(r) : null;
+}
+
 /** The lines between <!--social--> and <!--/social--> in index.html, filled in for this page. */
-function head({ title, text, image, url, type, favicon, apple, noindex }) {
+function head({ title, text, image, url, canonical, type, favicon, apple, noindex }) {
   return [
     noindex ? `<meta name="robots" content="noindex, nofollow">` : "",
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(text)}">`,
+    `<link rel="canonical" href="${esc(canonical)}">`,
     `<meta property="og:type" content="${type}">`,
     `<meta property="og:site_name" content="${esc(conf.name)}">`,
     `<meta property="og:title" content="${esc(title)}">`,
@@ -123,10 +180,12 @@ export default async (request, context) => {
     const c = await connection(request);
     const slug = url.pathname.match(/^\/news\/([^/]+)\/?$/)?.[1];
     // Round 128: the three questions go to the database together, not one after the other.
-    const [s, seoList, article] = await Promise.all([
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    const [s, seoList, article, thing] = await Promise.all([
       settings(c).catch(() => ({})),
       seoRows(c).catch(() => []),
       slug ? rows(c, `articles?select=*&slug=eq.${encodeURIComponent(decodeURIComponent(slug))}&is_published=eq.true&limit=1`).then((r) => r[0] ?? null).catch(() => null) : null,
+      about(c, path).catch(() => null),
     ]);
     const own = seoList.find((r) => norm(r.path) === norm(url.pathname));
     const siteTitle = String(s.social_title ?? "").trim() || conf.name;
@@ -139,8 +198,10 @@ export default async (request, context) => {
       image: web(article.social_image_url) || web(article.image_url) || web(article.circle_image_url) || siteImage,
       type: "article",
     } : { title: siteTitle, text: siteText, image: siteImage, type: "website" };
+    const std = article ? null : thing ?? (Object.hasOwn(PAGES, path) ? PAGES[path] : null);
+    if (std?.[0]) Object.assign(meta, { title: `${std[0]} | ${siteTitle}`, text: short(std[1]) || siteText, image: web(std[2]) || siteImage });
     if (own) Object.assign(meta, { title: String(own.title ?? "").trim() || meta.title, text: String(own.description ?? "").trim() || meta.text, image: web(own.image_url) || meta.image, noindex: !!own.noindex });
-    const filled = head({ ...meta, url: `${url.origin}${url.pathname}`,
+    const filled = head({ ...meta, url: `${url.origin}${url.pathname}`, canonical: `${url.origin}${path === "/teams" ? "/fixtures" : path}`,
       favicon: web(s.favicon_url) || web(icons.i192), apple: web(icons.apple) });     // only what was uploaded: no stand-in logo
     const lang = /^[a-z]{2,3}(-[A-Za-z]{2})?$/.test(String(s.site_language ?? "")) ? s.site_language : "en-GB";
     const out = page.replace(/<!--social-->[\s\S]*?<!--\/social-->/, () => `<!--social-->\n  ${filled}\n  <!--/social-->`)   /* a function, so "$&" or "$'" in a headline is only ever text */.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);

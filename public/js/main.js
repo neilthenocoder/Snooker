@@ -25,6 +25,7 @@ import { urls } from "./core/components.js";
 import { setNavigator, setShellRefresher, takeEditTarget, takeSideContext } from "./core/router.js";
 import { menuItems, menuMore, menuLook, isOutside } from "./core/menu.js";
 import { applySeo } from "./core/seo.js";
+import { checkEmpties, hasContent, isPlaceholderPage, realSponsors, socialHref } from "./core/empties.js";
 import { loginGate } from "./core/api.js";
 import { showPopups, openNewsletter } from "./core/popups.js";
 import { ROUTES } from "./core/routes.js";
@@ -279,11 +280,14 @@ function markTopNav() {
   }
 }
 /** "Find your way around": the pages that sat under the old "More" menu, just above the footer (computers). */
+/** The extra links — without the pages that have nothing on them yet, unless the league chose its own list under
+ *  Admin → Website → Menu, or someone is logged in (round 132, core/empties.js). */
+const moreLinks = (site, user) => (user || Array.isArray(site?.menu_more) ? menuMore(site) : menuMore(site).filter((l) => hasContent(l.href)));
 async function drawFind() {
   const box = $("#site-find");
   if (!box) return;
-  const site = await settings();
-  const more = menuMore(site);
+  const [site, user] = await Promise.all([settings(), getUser()]);
+  const more = moreLinks(site, user);
   mount(box, more.length ? html`<section class="sb-find" aria-labelledby="sb-find-h"><div class="sb-container">
     <div class="sb-section-head"><div><h2 id="sb-find-h">Find your way around</h2><p>Every other page of the league's website.</p></div></div>
     <div class="sb-find__grid">${more.map((l) => html`<a class="sb-find__item" href="${l.href}" ${isOutside(l.href) ? html`target="_blank" rel="noopener"` : ""}><span class="sb-find__ico">${moreIcon(l.href)}</span><span>${l.label}</span></a>`)}</div>
@@ -300,12 +304,12 @@ async function drawHeader() {
   const noLogin = !user && !!gate.hide_button;
   const name = user?.profile?.full_name || user?.email || "";
   const role = user ? roleLabel(user) : "";
-  const more = menuMore(site);
+  const more = moreLinks(site, user);
   // On the right, always in this order: the person (log in / my account), the bell (notifications), search.
   // Phones add the menu button, which opens the full-screen menu.
   const logoSrc = site.logo_url || "/assets/logo.svg";
   const liveItem = MENU.find((item) => item.color === "live");
-  const socials = SOCIAL.filter(([key]) => safeHref(site[key]));
+  const socials = SOCIAL.filter(([key]) => socialHref(site[key]));
   // Round 99 (the St Blazey design system): one line on a computer — the brand, the menu pages as pills, then Live,
   // Log in (or the account menu), the bell and search. Round 108 (Rich: "More isn't there on desktop — do we need it
   // back?"): More ▾ is back as a dropdown after the menu pages; logged in, a gold My Snooker star sits before the account. Phones keep their top bar and the bar at the bottom; "More" there
@@ -338,7 +342,7 @@ async function drawHeader() {
     ${bottomNav(seasons, user)}
     ${/* Round 111 (Rich: "as app-like as possible"): the phone menu is a full screen, and each part of the site slides
        in its own screen of pages — core/app-menu.js */ ""}
-    ${appMenu({ menu: MENU, more, user, name, role, initials: initials(name), acct: user ? acctItems(user) : "", logoutIcon, noLogin, navSection,
+    ${appMenu({ menu: MENU, more, user, name, role, initials: initials(name), acct: user ? acctItems(user) : "", logoutIcon, noLogin, navSection, show: (href) => !!user || hasContent(href),
       installable: canInstall(),
       socials: socials.map(([key, label, icon]) => html`<a href="${safeHref(site[key])}" target="_blank" rel="noopener" aria-label="${label}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></a>`) })}`);
   // The favicon and the iPhone home-screen icon (Admin → Branding). On Netlify they are already in the page
@@ -454,14 +458,18 @@ function openAcctMenu() {
 }
 
 async function drawFooter() {
-  const [sponsors, pages, site] = await Promise.all([
+  const [allSponsors, pages, site] = await Promise.all([
     table("sponsors", "sort").catch(() => []), table("pages", "sort").catch(() => []), settings(),
   ]);
-  const socials = SOCIAL.filter(([key]) => safeHref(site[key]));
+  const sponsors = realSponsors(allSponsors);
+  // Round 132: no links to info pages that still say "Placeholder" (Help and Contact have the website's own answers on them).
+  const unwritten = new Set(pages.filter((p) => isPlaceholderPage(p) && !/help|contact/.test(p.slug)).map((p) => `/page/${p.slug}`));
+  const socials = SOCIAL.filter(([key]) => socialHref(site[key]));
   // The bottom menu: the links chosen under Site settings → Footer, in that order; if none were chosen,
   // every info page ticked "Show as a link in the footer".
   const chosen = listItems(site.footer_links).map((text) => footerLink(text, pages)).filter(Boolean);
-  const links = chosen.length ? chosen : pages.filter((p) => p.show_in_footer).map((p) => ({ label: p.title, href: `/page/${p.slug}` }));
+  const links = (chosen.length ? chosen : pages.filter((p) => p.show_in_footer).map((p) => ({ label: p.title, href: `/page/${p.slug}` })))
+    .filter((l) => !unwritten.has(l.href));
   // The copyright line and the credit after it (Site settings → Footer; config.js holds the standard wording).
   const owner = (site.footer_copyright || "").trim() || SITE.copyright || "St Blazey and District Snooker";
   const creditText = site.footer_credit_show === false ? "" : (site.footer_credit_text || "").trim() || SITE.credit?.text || "";
@@ -492,7 +500,7 @@ async function drawTicker(show) {
   mount(box, html`<div class="ticker" role="region" aria-label="Announcements">
     <span class="ticker-label">Announcements</span>
     <div class="ticker-view"><div class="ticker-track">
-      <div class="ticker-set">${items.map(one)}</div><div class="ticker-set" aria-hidden="true">${items.map(one)}</div></div></div>
+      <div class="ticker-set">${items.map(one)}</div><div class="ticker-set" aria-hidden="true" inert>${items.map(one)}</div></div></div>
     <button type="button" class="ticker-stop" data-ticker-stop aria-pressed="false" aria-label="Stop the announcements moving" title="Stop / start"><span></span></button>
   </div>`);
   // The speed is set from how wide the announcements really are, so a short list doesn't race across a wide screen.
@@ -614,7 +622,7 @@ async function renderRoute({ quiet = false, keepPlace = false, stayAt = null } =
     takeEditTarget(); takeSideContext();
     cleanup = await mod.default(view, { params, user, query: new URLSearchParams(location.search) });
     await applyLayout(view, page);
-    applySeo(site, location.pathname).catch(() => {});
+    applySeo(site, location.pathname, { missing: page === "not-found" }).catch(() => {});
     // Side adverts (Admin → Website → Side adverts): everywhere, or only on this venue / team / kind of page.
     if (!["admin", "login", "my", "scorecard", "cup-scorecard", "unsubscribe", "not-found", "market-edit"].includes(page)) placeAds(view, page, params).catch(() => {});
     // Pop-up adverts (home page) and the newsletter sign-up (Admin → Website → Pop-up adverts / Newsletter).
@@ -820,6 +828,13 @@ await Promise.all([drawHeader(), drawFooter(), drawFind()]);
 // A reload, or arriving with the browser's back / forward buttons, also returns to the same place.
 try { restoring = ["reload", "back_forward"].includes(performance.getEntriesByType("navigation")[0]?.type); } catch { /* top of the page */ }
 renderRoute();
+
+// Round 132: which of the optional pages have something on them — asked once the page is up, so it holds nothing back.
+setTimeout(async () => { if (await checkEmpties().catch(() => false)) refreshMenus(); }, 4000);
+async function refreshMenus() {
+  if (document.documentElement.classList.contains("menu-open") || document.querySelector('[data-drop][aria-expanded="true"]')) return;   // next visit
+  await Promise.all([drawHeader(), drawFind()]);
+}
 
 // Two round white buttons: "scroll down" on phones while there is more of the page below,
 // and "back to top" once you have scrolled down a screen or so.

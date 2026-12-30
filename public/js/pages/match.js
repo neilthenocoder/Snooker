@@ -6,7 +6,7 @@ import { onTable } from "../core/live-score.js";
 import { uploadImage } from "../core/upload.js";
 import { matchScore, frameWinner, breakPoints, isShieldMatch, RULES, isLiveNow } from "../core/rules.js";
 import { canEditFixture, canAddMatchPhotos, MATCH_PHOTO_LIMIT } from "../core/auth.js";
-import { breadcrumb, panel, dataTable, resultsList, statusBadge, urls, teamLink, playerLink, badge, gallery, outcomeTag, breakTag, breakList, liveSoonTag } from "../core/components.js";
+import { breadcrumb, panel, dataTable, resultsList, matchStatus, urls, teamLink, playerLink, badge, gallery, outcomeTag, breakTag, breakList, liveSoonTag } from "../core/components.js";
 import { setTitle, adminEdit, sideContext } from "../core/router.js";
 import notFound from "./not-found.js";
 import { matchChat } from "../core/comments.js";
@@ -121,7 +121,7 @@ export default async function match(view, { params, user }) {
           { label: "League", cell: () => ctx.league.get(fx.league_id)?.name },
           { label: "Season", cell: () => ctx.season?.name },
           { label: "Venue", cell: () => { const v = ctx.venue.get(fx.venue_id); return v ? html`<a href="${urls.venue(v)}">${v.name}</a>` : "–"; } },
-          { label: "Status", cell: () => statusBadge(fx.status) },
+          { label: "Status", cell: () => matchStatus(fx.status) },
         ], [fx]))}
         ${fx.notes ? html`<div class="notice">${fx.notes}</div>` : ""}
         ${photos.length || mayAddPhotos ? html`<div id="match-photos">${panel("Match night photos", html`<div class="mn-photos">

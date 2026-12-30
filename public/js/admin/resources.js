@@ -45,7 +45,7 @@ import { refreshShell } from "../core/router.js";
 import { FONTS, LAYOUT_GROUPS, LAYOUT_LABELS, TEXT_SIZES, parseFontEmbed } from "../core/branding.js";
 import { MEETING_KINDS, PLAYER_STATUS, footerSuggestions } from "../core/terms.js";
 import { CONTACT_RULE } from "../core/comp-deadlines.js";
-import { HEADLINE_MAX, tagsOf } from "../core/components.js";
+import { HEADLINE_MAX, HEADLINE_GOOD, tagsOf } from "../core/components.js";
 import { AD_PAGES } from "../core/ads.js";
 import { yearFrom, splitSeasons } from "../core/past-winners.js";
 import { save, seoPages, saveSeoPage, deleteSeoPage, allRows, upsertRow, articleStatus } from "../core/api.js";
@@ -224,7 +224,7 @@ export const RESOURCES = {
         help: "“Not playing” and “No longer with us” take the player out of squad lists, scorecards and entry forms. Their results, breaks and profile page stay." },
       { type: "custom", render: (row) => html`<label class="check passed-away"><input type="checkbox" data-passed-away ${row?.status === "deceased" ? "checked" : ""}>
         <span><b>Sadly passed away</b> <small class="muted">— they are shown on the “Sadly no longer with us” page, and their page carries a tribute (fill in “In memoriam” below)</small></span></label>` },
-      { name: "birth_date", label: "Birthday (optional)", type: "date" },
+      { name: "birth_date", label: "Date of birth — only for someone who has passed away (their tribute shows the year)", type: "date" },
       { name: "avatar_url", label: "Photo (shown as a circle — square photos work best)", type: "image", folder: "players", maxSize: 600, round: true },
       { type: "heading", label: "Profile", help: "Players with a login can fill these in themselves under My area → Profile, and anyone can send a CueView in on the website (League → CueViews to approve)." },
       { name: "bio", label: "Bio", type: "textarea", rows: 5 },
@@ -338,7 +338,7 @@ export const RESOURCES = {
     },
     intro: "“Featured news” puts an article in the big boxes at the top of the News page (the newest four that are ticked; if none is ticked, the newest four articles). “Show in the home page banner” articles rotate in the home page's big banner. Add more categories under Website → News categories.",
     fields: [
-      { name: "title", label: `Headline (up to ${HEADLINE_MAX} characters, so it fits the home page banner in three lines)`, short: "Headline", type: "text", required: true, wide: true, maxLength: HEADLINE_MAX },
+      { name: "title", label: `Headline (best under ${HEADLINE_GOOD} characters, so it fits the home page banner in three lines; ${HEADLINE_MAX} at most)`, short: "Headline", type: "text", required: true, wide: true, maxLength: HEADLINE_MAX },
       { name: "slug", label: "Web address (auto)", type: "slug", from: "title" },
       { name: "category", label: "Main category", short: "Category", type: "ref", ref: "categories", store: "name", required: true },
       { name: "published_at", label: "Date", type: "date", required: true },

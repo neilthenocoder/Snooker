@@ -116,9 +116,8 @@ export const IMPORTS = {
       ["team", "Team", false, "Their current team (leave empty for none)", ["teams", "currentteam", "club"]],
       ["position", "Position", false, "Player, Team Captain or Vice Captain (default Player)", ["positions", "role"]],
       ["handicap", "Handicap", false, "Whole number, e.g. 7 or -14 (default 0)", ["hcap", "hc"]],
-      ["birthday", "Birthday", false, "Day first, e.g. 09/10/1972", ["dob", "dateofbirth", "birthdate"]],
     ],
-    example: [["Sam Bolitho", "Bethel A", "Team Captain", "20", "09/10/1971"], ["Dave Polglase", "Bugle", "Player", "-5", ""]],
+    example: [["Sam Bolitho", "Bethel A", "Team Captain", "20"], ["Dave Polglase", "Bugle", "Player", "-5"]],
   },
   fixtures: {
     label: "Fixtures & results", hint: "For past seasons: one row per match with the final score. A new season is created if it isn't there yet; a team that no longer exists is created as a past team.",
@@ -300,19 +299,18 @@ export function planImport(type, csv, data) {
         if (get("team") && !team) throw new Error(`there's no team called “${get("team")}” — import the teams first, or fix the spelling`);
         const handicap = get("handicap") === "" ? null : wholeNumber(get("handicap"));
         if (get("handicap") !== "" && handicap === null) throw new Error(`the handicap “${get("handicap")}” isn't a whole number`);
-        const birth_date = get("birthday") ? parseDate(get("birthday")) : null;
-        if (get("birthday") && !birth_date) throw new Error(`can't read the birthday “${get("birthday")}” — use day/month/year`);
+        // Round 132: a Birthday column in the file is left alone — the website no longer keeps players' birthdays.
         const key = `${norm(name)}|${team?.id ?? ""}`;
         if (seen.has(key)) { out("skip", `${name} is in the file more than once`); continue; }
         seen.add(key);
         const given = { ...(cols.has("team") && get("team") ? { team_id: team.id } : {}), ...(get("position") ? { position: POSITION(get("position")) } : {}),
-          ...(handicap !== null ? { handicap } : {}), ...(birth_date ? { birth_date } : {}) };
+          ...(handicap !== null ? { handicap } : {}) };
         const existing = findPlayer(name, team?.id);
         if (existing && !String(existing.id).startsWith("tmp:")) {
           const patch = Object.fromEntries(Object.entries(given).filter(([k, v]) => existing[k] !== v));
           if (!Object.keys(patch).length) { out("skip", `${name} is already on the site with these details`); continue; }
           plan.change.players.push({ id: existing.id, ...patch });
-          out("update", `${name}: ${Object.keys(patch).map((k) => ({ team_id: "team", birth_date: "birthday" })[k] ?? k).join(", ")} updated`);
+          out("update", `${name}: ${Object.keys(patch).map((k) => ({ team_id: "team" })[k] ?? k).join(", ")} updated`);
         } else {
           const row = { id: `tmp:player:${key}`, full_name: name.trim(), team_id: team?.id ?? null, position: "Player", handicap: 0, ...given };
           plan.add.players.push(row); players.push(row);
