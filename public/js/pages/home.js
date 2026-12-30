@@ -339,6 +339,7 @@ function heroLead(slides, site = {}) {
  * Round 101 — Rich's full-width banner: the lead story's photo across the whole page, the menu on top of it, the
  * headline, a line of the story, the date, its category and a yellow Continue reading; the match strip sits on the
  * bottom of the photo. Several lead stories turn like the card banner (swipe, dots).
+ * Round 135 (Rich): only the words and buttons (.sb-fh__hit) open the story, not the photo around them (sb.css).
  */
 function heroFull(slides, site = {}) {
   if (!slides.length) return html`<div class="sb-fh__frame"><div class="sb-fh__slide"><span class="sb-fh__body"><span class="sb-fh__inner"><h1 class="sb-fh__title">${SITE.name}</h1></span></span></div></div><div class="sb-fh__space"></div>`;
@@ -347,12 +348,12 @@ function heroFull(slides, site = {}) {
       <div class="sb-fh__track" data-track>
       ${slides.map((a, i) => html`<a class="sb-fh__slide" data-slide href="${urls.article(a)}" aria-hidden="${String(i !== 0)}">
         ${pic(a) || site.hero_image_url ? html`<img ${focus(a)} src="${pic(a) || site.hero_image_url}" alt="" ${i ? html`loading="lazy"` : html`fetchpriority="high"`}>` : ""}
-        <span class="sb-fh__body"><span class="sb-fh__inner">
+        <span class="sb-fh__body"><span class="sb-fh__inner"><span class="sb-fh__hit">
           ${i === 0 ? html`<h1 class="sb-fh__title">${a.title}</h1>` : html`<h2 class="sb-fh__title">${a.title}</h2>`}
           ${a.excerpt ? html`<span class="sb-fh__excerpt">${a.excerpt}</span>` : ""}
           <span class="sb-fh__date">${fmtDate(a.published_at)}</span>
           <span class="sb-fh__ctas">${a.category ? html`<span class="sb-btn sb-btn--light">${a.category}</span>` : ""}<span class="sb-btn sb-btn--yellow">Continue reading</span></span>
-        </span></span></a>`)}
+        </span></span></span></a>`)}
       </div>
     </div>
     ${dots}
