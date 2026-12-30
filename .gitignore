@@ -6,3 +6,6 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Made while Netlify builds the site (scripts/site-code.mjs)
+netlify/functions/page/site-code.mjs

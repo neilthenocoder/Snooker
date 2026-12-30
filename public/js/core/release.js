@@ -4,8 +4,11 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.110.0";
+export const SITE_VERSION = "1.111.0";
 export const CHANGES = [
+  "Round 133 — Speed: Netlify now sends each public page already drawn, so the first visit shows the page instead of a black loading screen; the scripts take over in place afterwards (netlify/functions/page). A button pressed before they arrive is remembered",
+  "Speed: logged-in people see their home page as it looked last time straight away too. It is kept on their own device only, and removed when they log out",
+  "Loading screen: the logo appears once it has arrived, not as an empty box while it loads",
   "Round 132 — Headlines are no longer cut off at 70 characters: 70 is the advice, 120 the limit (headlines already cut short need typing again)",
   "Nothing empty on show: the sample sponsors, social media buttons with no page behind them, and pages with nothing on them yet stay out of the footer, the menus and the League page until there is something to see. Logged in, every page is still listed",
   "Calendar: the months gone by fold to one line each; press one to open it",

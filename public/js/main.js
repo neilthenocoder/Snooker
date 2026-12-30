@@ -667,7 +667,7 @@ async function renderRoute({ quiet = false, keepPlace = false, stayAt = null } =
       if (!tried) { location.reload(); return; }
     }
     mount(view, html`<div class="wrap"><div class="notice error">Something went wrong: ${err.message}. <button type="button" class="link-btn" data-reload>Reload the page</button></div></div>`);
-  } finally { view.style.minHeight = ""; loaderOff(); window.sbdslStarted = true; document.documentElement.classList.add("sb-started"); }   // sb-started: see index.html     // (the safety net in boot.js stands down)
+  } finally { view.style.minHeight = ""; document.documentElement.classList.add("sb-css"); loaderOff(); window.sbdslStarted = true; document.documentElement.classList.add("sb-started"); }   // sb-started: see index.html     // (the safety net in boot.js stands down)
 }
 
 /**

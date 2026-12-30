@@ -54,7 +54,10 @@
   <style>.boot{position:fixed;inset:0;z-index:200;background:#000;display:grid;place-items:center}.boot img{width:min(180px,42vw);height:auto;max-height:42vh}.boot.off{display:none}.boot-help{position:absolute;left:50%;bottom:12vh;transform:translateX(-50%);width:min(420px,88vw);display:grid;gap:10px;text-align:center;color:#fff;font:15px/1.45 system-ui,sans-serif}.boot-help p{margin:0 0 4px}.boot-help button{padding:13px 16px;border:0;background:#F1002A;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer;border-radius:999px}.boot-help button+button{background:#2a2a2a}.boot-help small{color:#bbb;font-size:12.5px}
     /* Round 130: until the first page is drawn, the footer waits and the page area fills the screen — so the footer never shows
        at the top and then jumps away when the page appears. (main.js adds sb-started.) */
-    html:not(.sb-started) #site-footer{display:none}html:not(.sb-started) #shell{min-height:100vh;visibility:hidden}</style>
+    html:not(.sb-started) #site-footer{display:none}html:not(.sb-started) #shell{min-height:100vh;visibility:hidden}
+    /* Round 133: when Netlify sends the page already drawn (data-drawn) there is no loading screen; the page shows once the styles are there. */
+    html[data-drawn]{background:#FBFAEF}html[data-drawn] .boot{display:none}
+    html[data-drawn]:not(.sb-css) :is(#ticker,#site-header,#shell,#site-find,#site-footer){display:none}</style>
   <link rel="preload" as="style" href="/css/style.css">
   <link rel="preload" as="style" href="/css/tokens.css">
   <link rel="preload" as="style" href="/css/sb.css">

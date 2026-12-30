@@ -168,8 +168,9 @@ export function paint(brand) {
   const boot = document.getElementById("boot");
   boot?.classList.toggle("off", brand.loaderShow === false);
   const logo = boot?.querySelector("img");
-  if (logo && brand.loader && logo.getAttribute("src") !== brand.loader) logo.src = brand.loader;
-  if (logo) logo.hidden = !brand.loader;      // no logo uploaded: a plain black loading screen, no stand-in
+  // The logo shows once it has arrived: until then the browser drew an empty box in its place (round 133).
+  if (logo && !brand.loader) logo.hidden = true;      // no logo uploaded: a plain black loading screen, no stand-in
+  else if (logo && logo.getAttribute("src") !== brand.loader) { logo.hidden = true; logo.onload = () => { logo.hidden = false; }; logo.src = brand.loader; }
 }
 
 /** Apply the site settings, and remember them for the next visit's loading screen. */

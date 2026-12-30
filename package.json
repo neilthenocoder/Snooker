@@ -6,10 +6,11 @@
   "scripts": {
     "start": "npx --yes serve -s public -l 8080",
     "real-league": "node scripts/build-real-league.mjs",
-    "build": "node scripts/minify.mjs public"
+    "build": "node scripts/site-code.mjs && node scripts/minify.mjs public"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.0"
+    "@supabase/supabase-js": "^2.45.0",
+    "linkedom": "0.18.12"
   },
   "devDependencies": {
     "esbuild": "0.24.2"

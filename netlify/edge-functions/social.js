@@ -27,6 +27,7 @@ const WAIT_MS = 800;          // never hold a page up longer than this (Round 12
 // at once while a fresh copy is made), so a visitor no longer waits for this function to ask the database.
 // A new deploy clears it. Changes under Admin → SEO / Site settings reach shared links within about 5 minutes.
 const CDN_CACHE = "public, s-maxage=300, stale-while-revalidate=604800";
+const DRAWN_CACHE = "public, s-maxage=60, stale-while-revalidate=86400";      // round 133: with the page drawn in it
 const DEFAULT_TEXT = "Fixtures, results, league tables, breaks and rankings for the St Blazey and District Snooker League, established 1941.";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -151,6 +152,33 @@ function head({ title, text, image, url, canonical, type, favicon, apple, noinde
   ].filter(Boolean).join("\n  ");
 }
 
+/** Round 133 (speed): the page already drawn by netlify/functions/page, or null — then the phone draws it, as before. */
+const DRAW_WAIT_MS = 3000;
+async function drawnPage(request, path) {
+  const { origin, hostname } = new URL(request.url), cookie = request.headers.get("cookie");
+  // A deploy preview sits behind the Netlify login: ask as the person looking at it. (Never on the live website.)
+  const preview = hostname.endsWith(".netlify.app") && hostname.includes("--") && cookie;
+  const res = await fetch(`${origin}/data/page?path=${encodeURIComponent(path)}`, { signal: AbortSignal.timeout(DRAW_WAIT_MS), headers: preview ? { cookie } : {} });
+  const d = res.ok ? await res.json() : null;
+  return d?.parts?.view ? d : null;
+}
+const NOT_DRAWN = /^\/(admin|my|myteam|mysnooker|captain|login|scorecard|cup-scorecard|scoreboard|unsubscribe|newsletter|support|enter|cueview|marketplace|calendar)(\/|$)/;
+/** Puts the drawn page into the empty boxes of index.html. (js/boot.js shows it as soon as the styles are there.) */
+function fill(page, d) {
+  const box = (html, id, attrs = "") => { const i = html.indexOf(` id="${id}"`), j = html.indexOf(">", i) + 1; return i < 0 ? html : `${html.slice(0, j - 1)}${attrs}>${d.parts[id] ?? ""}${html.slice(j)}`; };
+  let out = page;
+  for (const id of ["site-footer", "site-find", "side"]) out = box(out, id);
+  out = box(out, "view", ` class="${esc(d.view)}" data-layout="${esc(d.layout)}" data-section="${esc(d.section)}"`);
+  out = out.replace('<div id="shell"', () => `<div id="shell" class="${esc(d.shell)}"`);
+  for (const id of ["site-header", "ticker"]) out = box(out, id);
+  // The scripts wait until the page is on the screen, so they don't share the connection with its styles: js/boot.js
+  // starts them (and asks for the files they need) straight after.
+  out = out.replace(/<link rel="modulepreload" href=/g, '<link data-later="modulepreload" href=').replace(/<script type="module" src="([^"]+)"><\/script>/, (_, src) => `<script type="text/plain" data-main="${src}"></script>`);
+  return out.replace("<body>", () => `<body data-page="${esc(d.page)}">`)
+    .replace(/<html lang="([^"]*)">/, (_, lang) => `<html lang="${lang}" class="${esc(d.html.join(" "))}" data-section="${esc(d.root)}" data-drawn="${Number(d.at) || 0}" style="${esc(d.vars)}">`)
+    .replace("</head>", () => `${(d.fonts ?? []).map((h) => `<link rel="stylesheet" data-brand-font href="${esc(h)}" media="print">`).join("")}</head>`);
+}
+
 export default async (request, context) => {
   const url = new URL(request.url);
   if (request.method !== "GET") return context.next();
@@ -181,11 +209,13 @@ export default async (request, context) => {
     const slug = url.pathname.match(/^\/news\/([^/]+)\/?$/)?.[1];
     // Round 128: the three questions go to the database together, not one after the other.
     const path = url.pathname.replace(/\/+$/, "") || "/";
-    const [s, seoList, article, thing] = await Promise.all([
+    const wantsDrawn = !url.search && !NOT_DRAWN.test(path);      // (a chosen season or filter is drawn on the phone)
+    const [s, seoList, article, thing, drawn] = await Promise.all([
       settings(c).catch(() => ({})),
       seoRows(c).catch(() => []),
       slug ? rows(c, `articles?select=*&slug=eq.${encodeURIComponent(decodeURIComponent(slug))}&is_published=eq.true&limit=1`).then((r) => r[0] ?? null).catch(() => null) : null,
       about(c, path).catch(() => null),
+      wantsDrawn ? drawnPage(request, path).catch(() => null) : null,
     ]);
     const own = seoList.find((r) => norm(r.path) === norm(url.pathname));
     const siteTitle = String(s.social_title ?? "").trim() || conf.name;
@@ -204,10 +234,12 @@ export default async (request, context) => {
     const filled = head({ ...meta, url: `${url.origin}${url.pathname}`, canonical: `${url.origin}${path === "/teams" ? "/fixtures" : path}`,
       favicon: web(s.favicon_url) || web(icons.i192), apple: web(icons.apple) });     // only what was uploaded: no stand-in logo
     const lang = /^[a-z]{2,3}(-[A-Za-z]{2})?$/.test(String(s.site_language ?? "")) ? s.site_language : "en-GB";
-    const out = page.replace(/<!--social-->[\s\S]*?<!--\/social-->/, () => `<!--social-->\n  ${filled}\n  <!--/social-->`)   /* a function, so "$&" or "$'" in a headline is only ever text */.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
+    const plain = page.replace(/<!--social-->[\s\S]*?<!--\/social-->/, () => `<!--social-->\n  ${filled}\n  <!--/social-->`)   /* a function, so "$&" or "$'" in a headline is only ever text */.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
+    const out = drawn ? fill(plain, drawn) : plain;
     const headers = new Headers(response.headers);
     headers.delete("content-length");
-    if (response.status === 200) headers.set("Netlify-CDN-Cache-Control", CDN_CACHE);
+    // (A page that could not be drawn this time is only kept for a moment, so the next visitor gets it drawn.)
+    if (response.status === 200) headers.set("Netlify-CDN-Cache-Control", drawn ? DRAWN_CACHE : wantsDrawn ? "public, s-maxage=5" : CDN_CACHE);
     return new Response(out, { status: response.status, headers });
   } catch {
     return page === null ? response : asItWas();
