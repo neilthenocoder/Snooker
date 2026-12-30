@@ -69,6 +69,15 @@ function sizedImages(markup) {
   });
 }
 
+/** Runs `fn` just after the screen has been drawn, when measuring things costs nothing (round 134). One run per frame for each `fn`. */
+const waitingPaint = new Set();
+export function afterPaint(fn) {
+  if (waitingPaint.has(fn)) return;
+  waitingPaint.add(fn);
+  const run = () => { if (waitingPaint.delete(fn)) fn(); };
+  requestAnimationFrame(() => setTimeout(run, 0)); setTimeout(run, 400);      // (a tab in the background draws nothing)
+}
+
 /** Safe CSS url() for inline styles. */
 export const cssUrl = (u) => `url("${encodeURI(u).replace(/["'()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}")`;
 

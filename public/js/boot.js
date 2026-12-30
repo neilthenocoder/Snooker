@@ -19,21 +19,26 @@ try {
 // Round 130b (speed, phones): switch on the stylesheets index.html fetched without waiting for them (media="print"),
 // and let main.js know when they have all arrived — it waits for this before drawing anything, so no page is ever
 // shown without its styles. If one is very slow or fails, the website carries on after 10 seconds rather than hang.
+// Round 134: a page Netlify has already drawn brings the few rules it needs with it (<style data-drawn-css>), so it shows
+// without waiting. The full stylesheets then arrive quietly; main.js switches them on (sbdslFull), all together, just before it
+// draws the page again, so the browser works the page out once more instead of twice.
+window.sbdslBuild = (document.querySelector("script[data-main]") || document.querySelector('script[src*="/js/main.js"]') || {});
+window.sbdslBuild = window.sbdslBuild.src || (window.sbdslBuild.getAttribute && window.sbdslBuild.getAttribute("data-main")) || "";      // changes with every new version of the website
 window.sbdslCss = new Promise(function (done) {
-  var links = [].slice.call(document.querySelectorAll("link[data-css]")), left = links.length;
-  if (!left) return done();
-  // (A page Netlify has already drawn is shown without waiting for the font, which slips in when it arrives.)
-  if (document.documentElement.hasAttribute("data-drawn")) {
-    var own = links.filter(function (l) { return l.getAttribute("href").charAt(0) === "/"; });
-    links.forEach(function (l) { if (own.indexOf(l) < 0) l.media = "all"; });
-    links = own; left = own.length;
-  }
-  function one() { if (--left === 0) done(); }
-  links.forEach(function (l) {
-    if (l.sheet) one(); else { l.addEventListener("load", one); l.addEventListener("error", one); }
-    l.media = "all";
+  var quiet = !!document.querySelector("style[data-drawn-css]");
+  var all = [].slice.call(document.querySelectorAll("link[data-css]")), own = all.filter(function (l) { return l.getAttribute("href").charAt(0) === "/"; });
+  var links = document.documentElement.hasAttribute("data-drawn") ? own : all, left = links.length;      // (a drawn page never waits for the font)
+  function on(l) { l.media = "all"; }
+  window.sbdslFull = function () { links.forEach(on); };
+  function finish() { if (!quiet) window.sbdslFull(); done(); }
+  function one() { if (--left === 0) finish(); }
+  all.forEach(function (l) {
+    var counts = links.indexOf(l) >= 0, then = function () { if (counts) one(); else on(l); };
+    if (l.sheet) then(); else { l.addEventListener("load", then, { once: true }); l.addEventListener("error", then, { once: true }); }
+    if (!quiet) on(l);
   });
-  setTimeout(done, 10000);
+  if (!links.length) done();
+  setTimeout(function () { window.sbdslFull(); done(); }, 10000);
 });
 
 // Rounds 132 and 133 (speed). Something to read straight away, before any other script has arrived:
@@ -45,19 +50,19 @@ window.sbdslCss = new Promise(function (done) {
 // And, for visitors: /data/start, everything the page needs from the database in one file (js/core/start-data.js).
 window.sbdslSaved = null;
 try {
-  var here = location.pathname, root = document.documentElement, drawn = root.hasAttribute("data-drawn"), member = "";
+  var here = location.pathname, root = document.documentElement, drawn = root.hasAttribute("data-drawn"), instant = !!document.querySelector("style[data-drawn-css]"), member = "";
   for (var n = 0; n < localStorage.length; n++) {
     var key = localStorage.key(n);
     if (/^sb-.+-auth-token$/.test(key)) { try { member = JSON.parse(localStorage.getItem(key)).user.id; } catch (e) { member = "?"; } }
   }
   var el = function (id) { return document.getElementById(id); };
   if (!member && !/^\/(admin|my|login|scorecard|cup-scorecard|scoreboard|unsubscribe)(\/|$)/.test(here)) {
-    var ask = function () { window.sbdslStart = fetch("/data/start?p=" + (here === "/" ? "home" : "page")).then(function (r) {
+    var ask = function () { window.sbdslStart = fetch("/data/start?p=" + (here === "/" ? "home" : "page"), drawn ? { priority: "low" } : {}).then(function (r) {
       return r.ok && /^text\/plain/.test(r.headers.get("content-type") || "") ? r.text() : ""; }).catch(function () { return ""; }); };
-    if (drawn) window.sbdslCss.then(ask); else ask();
+    ask();
   }
   var snap = location.search || location.hash || (drawn && !member) ? null : JSON.parse(localStorage.getItem("sbds-snap:" + here) || "null");
-  if (snap && (snap.build !== document.currentScript.src || (snap.member || "") !== member || Date.now() - snap.at > 3 * 864e5)) snap = null;
+  if (snap && (snap.build !== window.sbdslBuild || (snap.member || "") !== member || Date.now() - snap.at > 3 * 864e5)) snap = null;
   if (snap) {
     for (var id in snap.parts) el(id).innerHTML = snap.parts[id];
     var view = el("view");
@@ -71,26 +76,29 @@ try {
     ["sb-navover", "sb-has-quick"].forEach(function (c) { root.classList.remove(c); });
     root.removeAttribute("data-drawn"); drawn = false;
   }
+  if (snap) instant = false;      // not the page Netlify drew: it needs the full stylesheets
   if (snap || drawn) {
     window.sbdslSaved = here;
     [].forEach.call(document.querySelectorAll("link[data-brand-font]"), function (l) { l.media = "all"; });
-    window.sbdslCss.then(function () {
-      if (window.sbdslStarted) return;
-      root.classList.add("sb-css", "sb-started"); el("boot").classList.add("off");
-      // The few sizes that can only be measured on the screen itself (the same as main.js and pages/home.js do).
-      var bar = document.querySelector(".sb-header"), h = bar ? bar.offsetHeight : 0, top = document.querySelector(".sb-fh"), strip = document.querySelector(".sb-strip");
+    // The few sizes that can only be measured on the screen itself (the same as main.js and pages/home.js do), and each
+    // picture fetched at the size it is shown (fitImages in core/dom.js). Everything is measured first and only then
+    // changed: changing and measuring in turns made the browser lay out the whole page again each time (round 134).
+    var fit = function () {
+      var bar = document.querySelector(".sb-header"), top = document.querySelector(".sb-fh"), strip = top && document.querySelector(".sb-strip");
+      var h = bar ? bar.offsetHeight : 0, sh = strip ? strip.offsetHeight : 0, tall = 0;
+      if (top) [].forEach.call(top.querySelectorAll(".sb-fh__inner"), function (x) { tall = Math.max(tall, x.offsetHeight); });
+      var pics = [].map.call(document.querySelectorAll("img[data-fit]"), function (x) { return [x, x.clientWidth, x.clientHeight]; });
       if (h) root.style.setProperty("--header-h", h + "px");
       if (top) {
-        if (strip) top.style.setProperty("--fh-strip", strip.offsetHeight + "px");
+        if (sh) top.style.setProperty("--fh-strip", sh + "px");
         if (h) top.style.setProperty("--hdr-h", h + "px");
-        var tall = 0; [].forEach.call(top.querySelectorAll(".sb-fh__inner"), function (x) { tall = Math.max(tall, x.offsetHeight); });
         top.style.setProperty("--fh-body", tall + "px");
       }
-      // Each picture fetched at the size it is shown (fitImages in core/dom.js).
-      [].map.call(document.querySelectorAll("img[data-fit]"), function (x) { return [x, x.clientWidth, x.clientHeight]; }).forEach(function (a) {
-        if (a[1] || a[2]) { a[0].sizes = Math.ceil(Math.max(a[1], a[2] * 1.5)) + "px"; a[0].removeAttribute("data-fit"); }
-      });
-    });
+      pics.forEach(function (a) { if (a[1] || a[2]) { a[0].sizes = Math.ceil(Math.max(a[1], a[2] * 1.5)) + "px"; a[0].removeAttribute("data-fit"); } });
+    };
+    el("boot").classList.add("off");
+    var show = function () { if (!window.sbdslStarted) { root.classList.add("sb-css", "sb-started"); fit(); } };
+    if (instant) show(); else window.sbdslCss.then(function () { window.sbdslFull(); show(); });
   }
 } catch (e) {}
 
@@ -103,9 +111,13 @@ try {
     if (begun) return;
     begun = true;
     [].forEach.call(document.querySelectorAll("link[data-later]"), function (l) { l.rel = l.getAttribute("data-later"); });
-    var s = document.createElement("script"); s.type = "module"; s.src = main.getAttribute("data-main"); document.body.appendChild(s);
+    var src = main.getAttribute("data-main"), page = document.body.getAttribute("data-page");
+    if (src.indexOf("/v/") === 0 && page) { var p = document.createElement("link"); p.rel = "modulepreload"; p.href = src.replace("main.js", "pages/" + page + ".js"); document.head.appendChild(p); }
+    var s = document.createElement("script"); s.type = "module"; s.src = src; document.body.appendChild(s);
   }
-  window.sbdslCss.then(function () { requestAnimationFrame(function () { setTimeout(start, 0); }); setTimeout(start, 300); });
+  // (A tab opened in the background draws nothing, so there is a timer as well.)
+  var go = function () { requestAnimationFrame(function () { setTimeout(start, 0); }); setTimeout(start, 300); };
+  if (document.documentElement.classList.contains("sb-css")) go(); else window.sbdslCss.then(go);
 })();
 
 // Round 133: a button pressed while the page is already showing but its scripts are still on their way is not lost: it is

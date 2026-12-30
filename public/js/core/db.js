@@ -9,7 +9,8 @@ let client, demo = null;
 if (DEMO_MODE) { demo = await import("./demo-client.js"); client = demo.demoClient; }
 else {
   // One exact version (not "the newest 2.x"): what the site runs only changes when this line does.
-  // To move to a newer one, change the number here and test the site.
+  // To move to a newer one, change the number here, in package.json (what visitors get is joined together from there,
+  // round 134) and in index.html, and test the site.
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/+esm");
   client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: startFetch(SUPABASE_ANON_KEY) } });
   // Remembered for the next visit: boot.js opens the connection to the database before any script asks for it.

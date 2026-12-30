@@ -112,7 +112,13 @@ const PAGES = {
 PAGES["/teams"] = PAGES["/fixtures"];
 // Pages about one thing: the address → [the table, the columns, how to say it].
 const ABOUT = {
-  team: ["teams", "name,logo_url", (r) => [r.name, `${r.name}: fixtures, results, squad and league position.`, r.logo_url]],
+  team: ["teams", "name,logo_url", (r) => [r.name, `${r.name}: fixtures, results, squad and league position.`, r.logo_url,
+    (o) => ({ "@type": "SportsTeam", name: r.name, sport: "Snooker", ...(web(r.logo_url) ? { logo: r.logo_url } : {}), memberOf: { "@id": `${o}/#league` }, up: ["Fixtures", "/fixtures"] })]],
+  match: ["fixtures", "starts_at,status,home:teams!fixtures_home_team_id_fkey(name,slug),away:teams!fixtures_away_team_id_fkey(name,slug),venue:venues(name,address)", (r) => r.home && r.away && [`${r.home.name} v ${r.away.name}`,
+    `${r.home.name} v ${r.away.name}, ${new Date(r.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" })}: ${r.status === "approved" ? "the result, every frame and the breaks" : "when, where and earlier meetings"}.`, "",
+    (o) => { const side = (t) => ({ "@type": "SportsTeam", name: t.name, url: `${o}/team/${t.slug}` });
+      return { "@type": "SportsEvent", name: `${r.home.name} v ${r.away.name}`, sport: "Snooker", startDate: r.starts_at, homeTeam: side(r.home), awayTeam: side(r.away), organizer: { "@id": `${o}/#league` },
+        eventStatus: `https://schema.org/${r.status === "postponed" ? "EventPostponed" : "EventScheduled"}`, ...(r.venue ? { location: { "@type": "Place", name: r.venue.name, ...(r.venue.address ? { address: r.venue.address } : {}) } } : {}), up: ["Fixtures", "/fixtures"] }; }], "code"],
   player: ["players", "full_name,avatar_url", (r) => [r.full_name, `${r.full_name}: results, breaks, ranking and competitions.`, r.avatar_url]],
   competition: ["competitions", "name", (r) => [r.name, `${r.name}: the draw, results and round dates.`]],
   draw: ["competitions", "name", (r) => [`${r.name} draw`, `${r.name}: the draw, results and round dates.`]],
@@ -125,18 +131,30 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 async function about(c, path) {
   const m = path.match(/^\/(\w+)\/([^/]+)$/), kind = m && Object.hasOwn(ABOUT, m[1]) ? ABOUT[m[1]] : null;
   if (!kind) return null;
-  const [table, cols, say] = kind, key = decodeURIComponent(m[2]);
-  const [r] = await rows(c, `${table}?select=${cols}&${UUID.test(key) ? "id" : "slug"}=eq.${encodeURIComponent(key)}&limit=1`);
+  const [table, cols, say, column = "slug"] = kind, key = decodeURIComponent(m[2]);
+  const [r] = await rows(c, `${table}?select=${cols}&${UUID.test(key) ? "id" : column}=eq.${encodeURIComponent(key)}&limit=1`);
   return r ? say(r) : null;
 }
 
+// Round 134 (search engines): what a page is about, in the form search engines read (schema.org), beside the ordinary page.
+const LEAGUE = (origin, name, logo) => ({ "@type": "SportsOrganization", "@id": `${origin}/#league`, name, url: `${origin}/`, sport: "Snooker", ...(logo ? { logo } : {}) });
+const crumbs = (origin, list) => ({ "@type": "BreadcrumbList", itemListElement: list.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: `${origin}${path}` })) });
+function structured({ origin, path, league, logo, article, thing, image, text }) {
+  const org = LEAGUE(origin, league, logo), here = `${origin}${path}`, graph = [];
+  if (path === "/") graph.push({ "@type": "WebSite", name: league, url: `${origin}/`, publisher: { "@id": org["@id"] } }, org);
+  else if (article) graph.push({ "@type": "NewsArticle", headline: String(article.title ?? "").slice(0, 110), description: text, ...(image ? { image: [image] } : {}), datePublished: article.published_at,
+    author: article.author ? { "@type": "Person", name: article.author } : { "@id": org["@id"] }, publisher: { "@id": org["@id"] }, mainEntityOfPage: here }, org, crumbs(origin, [["Home", "/"], ["News", "/news"], [article.title, path]]));
+  else if (thing?.[3]) { const { up, ...about } = thing[3](origin); graph.push({ url: here, ...about }, org, crumbs(origin, [["Home", "/"], up, [thing[0], path]])); }
+  return graph.length ? `<script type="application/ld+json">${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c")}</script>` : "";
+}
+
 /** The lines between <!--social--> and <!--/social--> in index.html, filled in for this page. */
-function head({ title, text, image, url, canonical, type, favicon, apple, noindex }) {
+function head({ title, text, image, url, canonical, type, favicon, apple, noindex, data }) {
   return [
     noindex ? `<meta name="robots" content="noindex, nofollow">` : "",
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(text)}">`,
-    `<link rel="canonical" href="${esc(canonical)}">`,
+    canonical ? `<link rel="canonical" href="${esc(canonical)}">` : "",
     `<meta property="og:type" content="${type}">`,
     `<meta property="og:site_name" content="${esc(conf.name)}">`,
     `<meta property="og:title" content="${esc(title)}">`,
@@ -149,6 +167,7 @@ function head({ title, text, image, url, canonical, type, favicon, apple, noinde
     image ? `<meta name="twitter:image" content="${esc(image)}">` : "",
     favicon ? `<link rel="icon" href="${esc(favicon)}">` : "",
     apple ? `<link rel="apple-touch-icon" href="${esc(apple)}">` : "",
+    data ?? "",
   ].filter(Boolean).join("\n  ");
 }
 
@@ -160,7 +179,7 @@ async function drawnPage(request, path) {
   const preview = hostname.endsWith(".netlify.app") && hostname.includes("--") && cookie;
   const res = await fetch(`${origin}/data/page?path=${encodeURIComponent(path)}`, { signal: AbortSignal.timeout(DRAW_WAIT_MS), headers: preview ? { cookie } : {} });
   const d = res.ok ? await res.json() : null;
-  return d?.parts?.view ? d : null;
+  return d?.parts?.view || d?.missing ? d : null;
 }
 const NOT_DRAWN = /^\/(admin|my|myteam|mysnooker|captain|login|scorecard|cup-scorecard|scoreboard|unsubscribe|newsletter|support|enter|cueview|marketplace|calendar)(\/|$)/;
 /** Puts the drawn page into the empty boxes of index.html. (js/boot.js shows it as soon as the styles are there.) */
@@ -174,8 +193,10 @@ function fill(page, d) {
   // The scripts wait until the page is on the screen, so they don't share the connection with its styles: js/boot.js
   // starts them (and asks for the files they need) straight after.
   out = out.replace(/<link rel="modulepreload" href=/g, '<link data-later="modulepreload" href=').replace(/<script type="module" src="([^"]+)"><\/script>/, (_, src) => `<script type="text/plain" data-main="${src}"></script>`);
+  // Round 134: the page's own few rules come with it, so it shows as soon as it arrives; the full stylesheets follow quietly.
+  if (d.css) out = out.replace(/\s*<link rel="preload" as="style" href="\/[^>]*>/g, "").replace("<link data-css", () => `<style data-drawn-css>${d.css}</style>\n  <link data-css`);
   return out.replace("<body>", () => `<body data-page="${esc(d.page)}">`)
-    .replace(/<html lang="([^"]*)">/, (_, lang) => `<html lang="${lang}" class="${esc(d.html.join(" "))}" data-section="${esc(d.root)}" data-drawn="${Number(d.at) || 0}" style="${esc(d.vars)}">`)
+    .replace(/<html lang="([^"]*)">/, (_, lang) => `<html lang="${lang}" class="${esc(d.html.join(" "))}" data-theme="light" data-section="${esc(d.root)}" data-drawn="${Number(d.at) || 0}" style="${esc(d.vars)}">`)
     .replace("</head>", () => `${(d.fonts ?? []).map((h) => `<link rel="stylesheet" data-brand-font href="${esc(h)}" media="print">`).join("")}</head>`);
 }
 
@@ -231,16 +252,19 @@ export default async (request, context) => {
     const std = article ? null : thing ?? (Object.hasOwn(PAGES, path) ? PAGES[path] : null);
     if (std?.[0]) Object.assign(meta, { title: `${std[0]} | ${siteTitle}`, text: short(std[1]) || siteText, image: web(std[2]) || siteImage });
     if (own) Object.assign(meta, { title: String(own.title ?? "").trim() || meta.title, text: String(own.description ?? "").trim() || meta.text, image: web(own.image_url) || meta.image, noindex: !!own.noindex });
-    const filled = head({ ...meta, url: `${url.origin}${url.pathname}`, canonical: `${url.origin}${path === "/teams" ? "/fixtures" : path}`,
+    const missing = !!drawn?.missing && response.status === 200;
+    if (missing) Object.assign(meta, { title: `Page not found | ${siteTitle}`, noindex: true });
+    const data = missing || meta.noindex ? "" : structured({ origin: url.origin, path, league: conf.name, logo: web(icons.i512) || web(icons.i192), article, thing, image: meta.image, text: meta.text });
+    const filled = head({ ...meta, data, url: `${url.origin}${url.pathname}`, canonical: missing ? "" : `${url.origin}${path === "/teams" ? "/fixtures" : path}`,
       favicon: web(s.favicon_url) || web(icons.i192), apple: web(icons.apple) });     // only what was uploaded: no stand-in logo
     const lang = /^[a-z]{2,3}(-[A-Za-z]{2})?$/.test(String(s.site_language ?? "")) ? s.site_language : "en-GB";
     const plain = page.replace(/<!--social-->[\s\S]*?<!--\/social-->/, () => `<!--social-->\n  ${filled}\n  <!--/social-->`)   /* a function, so "$&" or "$'" in a headline is only ever text */.replace(/<html lang="[^"]*">/, `<html lang="${lang}">`);
-    const out = drawn ? fill(plain, drawn) : plain;
+    const out = drawn && !missing ? fill(plain, drawn) : plain;
     const headers = new Headers(response.headers);
     headers.delete("content-length");
     // (A page that could not be drawn this time is only kept for a moment, so the next visitor gets it drawn.)
-    if (response.status === 200) headers.set("Netlify-CDN-Cache-Control", drawn ? DRAWN_CACHE : wantsDrawn ? "public, s-maxage=5" : CDN_CACHE);
-    return new Response(out, { status: response.status, headers });
+    if (response.status === 200) headers.set("Netlify-CDN-Cache-Control", missing ? "public, s-maxage=60" : drawn ? DRAWN_CACHE : wantsDrawn ? "public, s-maxage=5" : CDN_CACHE);
+    return new Response(out, { status: missing ? 404 : response.status, headers });      // (the website still shows its own "not found" page)
   } catch {
     return page === null ? response : asItWas();
   }

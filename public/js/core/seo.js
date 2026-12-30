@@ -58,6 +58,7 @@ export async function applySeo(site, path, { missing = false } = {}) {
   setCanonical(missing ? null : path.replace(/\/+$/, "") || "/");
   // Round 132: the page Netlify sends already has a description of its own; keep it until the reader moves to another page.
   if (sentPath !== norm(path)) sentPath = null;
+  if (!sentPath) document.head.querySelector('script[type="application/ld+json"]')?.remove();      // (round 134) it was about that page
   const text = String(row?.description ?? "").trim() || (sentPath ? "" : siteText);
   if (text) { meta("description", text); meta("og:description", text, "property"); }
   meta("og:title", document.title, "property");

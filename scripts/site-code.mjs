@@ -1,8 +1,8 @@
 // Round 133 (speed): joins the website's scripts into one piece of text that the server can run
 // (netlify/functions/page/page.mjs draws the pages with it, so visitors are sent a finished page instead of an empty one).
 // Runs while Netlify builds the site, before minify.mjs. If it can't, the site still works: pages are drawn on the phone.
-import { build } from "esbuild";
-import { writeFile } from "node:fs/promises";
+import { build, transform } from "esbuild";
+import { readFile, writeFile } from "node:fs/promises";
 const out = "netlify/functions/page/site-code.mjs";
 let code = "";
 try {
@@ -17,5 +17,9 @@ try {
     } }] });
   code = r.outputFiles[0].text;
 } catch (e) { console.warn(`site-code: pages will be drawn on the phone only (${e.message.split("\n")[0]})`); }
-await writeFile(out, `export default ${JSON.stringify(code)};\n`);
-console.log(`site-code: ${Math.round(code.length / 1024)} KB`);
+// Round 134: and the stylesheets, in the order index.html has them (page/styles.mjs picks out what each page needs).
+let css = "";
+try { for (const f of ["style", "tokens", "sb"]) css += (await transform(await readFile(`public/css/${f}.css`, "utf8"), { loader: "css", minify: true, target: "es2022", legalComments: "none" })).code; }
+catch (e) { css = ""; console.warn(`site-code: drawn pages wait for the stylesheets (${e.message.split("\n")[0]})`); }
+await writeFile(out, `export default ${JSON.stringify(code)};\nexport const css = ${JSON.stringify(css)};\n`);
+console.log(`site-code: ${Math.round(code.length / 1024)} KB, styles ${Math.round(css.length / 1024)} KB`);

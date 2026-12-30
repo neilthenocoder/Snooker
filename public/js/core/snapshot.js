@@ -9,7 +9,7 @@ const PAGES = new Set(["home", "fixtures", "league", "tables", "standings", "res
 const PARTS = ["ticker", "site-header", "view", "side", "site-find", "site-footer"];
 const LOOK = ["sb-navover", "sb-has-quick", "has-bnav"];       // how the menu bar sits on this page
 const el = (id) => document.getElementById(id);
-const boot = new URL("../boot.js", import.meta.url).href;      // changes with every new version of the website
+const boot = globalThis.sbdslBuild ?? "";      // set by js/boot.js; changes with every new version of the website
 const mine = () => Object.keys(localStorage).filter((k) => k.startsWith(PRE));
 
 export function forgetPages() { try { mine().forEach((k) => localStorage.removeItem(k)); } catch { /* nothing kept */ } }
