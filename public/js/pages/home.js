@@ -1,4 +1,4 @@
-import { html, mount, $, $$, fmtDate, fmtTime, fmtDay, fmtAgo, cssUrl, ukDay, todayUK, safeHref } from "../core/dom.js";
+import { afterPaint, html, mount, $, $$, fmtDate, fmtTime, fmtDay, fmtAgo, cssUrl, ukDay, todayUK, safeHref } from "../core/dom.js";
 import { TICKER_PX } from "../core/branding.js";
 import { sideName, matchLabel, onTable } from "../core/live-score.js";
 import { mountSquadBox } from "../core/squad.js";
@@ -134,6 +134,7 @@ export default async function home(view, { user } = {}) {
   const strip = html`<section class="sb-strip live-strip ${full ? "sb-strip--over" : ""}" aria-labelledby="sb-strip-h"><div class="sb-strip__inner" data-strip></div></section>`;
   const comps2 = compData && comps.length && (on("competitions") !== false || on("comp_strip")) ? competitionsBlock(comps, compData, { gold: true }) : "";
 
+  const sized = $(".sb-fh", view)?.getAttribute("style");      // the banner's measured sizes, when the page is drawn again in place
   mount(view, html`
     <div class="sb-home ${everything ? "sb-home--everything" : ""} ${full ? "sb-home--full" : ""}">
     ${full ? html`<div class="sb-fh">${heroFull(slides, site)}${strip}</div>`
@@ -184,14 +185,14 @@ export default async function home(view, { user } = {}) {
   const hdr = $(".sb-header");
   const fit = () => {
     if (!fh) return;
-    if (stripEl) fh.style.setProperty("--fh-strip", `${stripEl.offsetHeight}px`);
-    if (hdr) fh.style.setProperty("--hdr-h", `${hdr.offsetHeight}px`);
-    const tallest = Math.max(0, ...$$(".sb-fh__inner", fh).map((b) => b.offsetHeight));
-    fh.style.setProperty("--fh-body", `${tallest}px`);
+    // Measure everything first, then change it (round 134): taking turns laid out the whole page again each time.
+    const sizes = [["--fh-strip", stripEl?.offsetHeight], ["--hdr-h", hdr?.offsetHeight], ["--fh-body", Math.max(0, ...$$(".sb-fh__inner", fh).map((b) => b.offsetHeight))]];
+    for (const [name, h] of sizes) if (h != null && fh.style.getPropertyValue(name) !== `${h}px`) fh.style.setProperty(name, `${h}px`);
   };
   const ro = fh && "ResizeObserver" in window ? new ResizeObserver(fit) : null;
   if (ro) { [stripEl, hdr, ...$$(".sb-fh__inner", fh)].filter(Boolean).forEach((el) => ro.observe(el)); }
-  fit();
+  if (sized && fh && ro) fh.setAttribute("style", sized);      // the same page again: nothing moves, and the watcher corrects it if need be
+  else fit();
 
   // The full-width banner: the menu sits on the photo (see-through) until the page scrolls.
   const root = document.documentElement;
@@ -200,7 +201,7 @@ export default async function home(view, { user } = {}) {
   // Round 117: two lines, well apart (on above 36px, off below 8px), so the bar never flickers between its two looks
   // while the page rests near the top.
   const onScroll = () => { const on = root.classList.contains("sb-scrolled"); if (!on && scrollY > 36) root.classList.add("sb-scrolled"); else if (on && scrollY < 8) root.classList.remove("sb-scrolled"); };
-  if (full) { onScroll(); addEventListener("scroll", onScroll, { passive: true }); }
+  if (full) { afterPaint(onScroll); addEventListener("scroll", onScroll, { passive: true }); }
 
   wireNewsletterBox(view);
   maybeStartGuide({ personal: false, site });
@@ -209,11 +210,11 @@ export default async function home(view, { user } = {}) {
   const stopQuick = manualSlider($(".sb-quick", view), ".sb-quick__row", "data-quick-move");
   // …and the list of other cups beside the featured one gets up and down arrows, so it is plain there are more.
   const cupList = $(".sb-comps__list", view), cupSide = $(".sb-comps__side", view);
-  const cupEnds = () => { if (!cupList || !cupSide) return; const can = cupList.scrollHeight - cupList.clientHeight > 4;
-    cupSide.classList.toggle("can-slide", can); cupSide.classList.toggle("at-start", !can || cupList.scrollTop <= 4); cupSide.classList.toggle("at-end", !can || cupList.scrollTop + cupList.clientHeight >= cupList.scrollHeight - 4); };
+  const cupEnds = () => { if (!cupList || !cupSide) return; const { scrollHeight: all, clientHeight: seen, scrollTop: at } = cupList, can = all - seen > 4;
+    cupSide.classList.toggle("can-slide", can); cupSide.classList.toggle("at-start", !can || at <= 4); cupSide.classList.toggle("at-end", !can || at + seen >= all - 4); };
   cupList?.addEventListener("scroll", cupEnds, { passive: true });
   cupSide?.addEventListener("click", (e) => { const b = e.target.closest("[data-cup-move]"); if (b) cupList.scrollBy({ top: Number(b.dataset.cupMove) * cupList.clientHeight * 0.8, behavior: "smooth" }); });
-  addEventListener("resize", cupEnds, { passive: true }); cupEnds();
+  addEventListener("resize", cupEnds, { passive: true }); afterPaint(cupEnds);
   view.addEventListener("click", () => requestAnimationFrame(cupEnds));   // after Under way · Coming up changes the list
 
   // The lead story turns every few seconds — Admin → Site settings → "Seconds each lead story shows" (round 106; 6 as
@@ -234,20 +235,27 @@ export default async function home(view, { user } = {}) {
     track.style.transition = animate && !reduce ? "transform .95s cubic-bezier(.22, .7, .2, 1)" : "none";   // round 117: a slower glide
     track.style.transform = `translate3d(calc(${-current * 100}% + ${px}px), 0, 0)`;
   };
+  // Round 134: the first story stays a little longer, so the page is still while people (and speed tests) take it in.
+  let stay = Math.max(heroMs, 12000);
   const schedule = () => {
     clearTimeout(turn);
-    if (auto) turn = setTimeout(() => (document.hidden ? schedule() : show(current + 1)), heroMs);
+    view.style.setProperty("--hero-ms", `${stay}ms`);
+    if (auto) turn = setTimeout(() => (document.hidden ? schedule() : show(current + 1)), stay);
   };
+  let shown = false;
   const show = (i) => {
+    if (shown) stay = heroMs;
     current = (i + slideEls.length) % slideEls.length;
     slideEls.forEach((s, j) => { s.setAttribute("aria-hidden", String(j !== current)); s.tabIndex = j === current ? 0 : -1; });
     dots.forEach((d) => {
       const j = Number(d.dataset.dot);
       d.toggleAttribute("data-done", j < current);
-      d.setAttribute("aria-current", "false");
-      void d.offsetWidth;                         // start the bar's fill again from empty
-      d.setAttribute("aria-current", String(j === current));
+      if (shown || j !== current) d.setAttribute("aria-current", "false");
     });
+    // The bar's fill starts again from empty: off for one frame, then on.
+    const now = current, on = () => dots.forEach((d) => d.setAttribute("aria-current", String(Number(d.dataset.dot) === now)));
+    if (!shown) on(); else requestAnimationFrame(() => requestAnimationFrame(() => { if (now === current) on(); }));
+    shown = true;
     dots[0]?.parentElement.classList.toggle("is-auto", auto);
     dots[0]?.parentElement.classList.remove("is-held");
     place(0, true);
@@ -678,10 +686,10 @@ function manualSlider(box, rowSel, moveAttr) {
   const row = box && $(rowSel, box);
   if (!row) return () => {};
   const ends = () => {
-    const can = row.scrollWidth - row.clientWidth > 4;
+    const { scrollWidth: all, clientWidth: seen, scrollLeft: at } = row, can = all - seen > 4;
     box.classList.toggle("can-slide", can);
-    box.classList.toggle("at-start", !can || row.scrollLeft <= 4);
-    box.classList.toggle("at-end", !can || row.scrollLeft + row.clientWidth >= row.scrollWidth - 4);
+    box.classList.toggle("at-start", !can || at <= 4);
+    box.classList.toggle("at-end", !can || at + seen >= all - 4);
   };
   const step = () => { const card = [...row.children].find((el) => el.offsetParent !== null); return Math.max((card?.offsetWidth ?? 260) + 16, Math.floor(row.clientWidth / ((card?.offsetWidth ?? 260) + 16)) * ((card?.offsetWidth ?? 260) + 16)); };
   box.addEventListener("click", (e) => { const b = e.target.closest(`[${moveAttr}]`); if (b) row.scrollBy({ left: Number(b.getAttribute(moveAttr)) * step(), behavior: "smooth" }); });
@@ -700,7 +708,7 @@ function manualSlider(box, rowSel, moveAttr) {
   row.addEventListener("dragstart", (e) => e.preventDefault());
   row.addEventListener("scroll", ends, { passive: true });
   window.addEventListener("resize", ends, { passive: true });
-  ends();
+  afterPaint(ends);
   document.fonts?.ready.then(() => row.isConnected && ends());
   box.refreshEnds = ends;
   return () => window.removeEventListener("resize", ends);

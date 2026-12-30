@@ -4,7 +4,7 @@
 //  js/pages/ and is loaded only when it's needed.
 // ─────────────────────────────────────────────────────────────
 import { SITE, DEMO_MODE } from "./config.js";
-import { html, mount, $, ukDay, toast, safeHref } from "./core/dom.js";
+import { afterPaint, html, mount, $, ukDay, toast, safeHref } from "./core/dom.js";
 import { applyBranding, loaderOn, loaderOff, layoutFor, TICKER_PX } from "./core/branding.js";
 import { getUser, signOut, mySnookerOn, mySnookerHome, canOpenSection, isMaster } from "./core/auth.js";
 import { applyPageText, startTextEditing } from "./core/page-text.js";
@@ -386,22 +386,18 @@ function slimHeader() {
   $(".sb-header")?.classList.remove("stuck");
 }
 function measureHeader() {
-  const head = $(".sb-header"), bar = $(".sb-header");
-  if (!head || !bar) return;
+  const bar = $(".sb-header");
+  if (!bar) return;
+  slimHeader();
   const root = document.documentElement.style;
-  // How tall the bar is at full size: measured without its animation, whatever size it is at this moment.
-  head.classList.add("measuring");
-  head.classList.remove("stuck");
-  // Rounded up to a whole pixel: a header ending part-way through a pixel left a thin line of the page showing
-  // under it for a moment while scrolling (Rich, round 16: "a white line flickers when I scroll").
-  root.setProperty("--header-full", `${Math.ceil(bar.getBoundingClientRect().height)}px`);
-  slimHeader();            // drawn again part-way down a page: slim straight away
-  void bar.offsetHeight;   // settle before the animation is allowed again
-  head.classList.remove("measuring");
-  const fit = () => root.setProperty("--header-h", `${Math.round(bar.getBoundingClientRect().height)}px`);
-  fit();
+  const set = (name, value) => { if (root.getPropertyValue(name) !== value) root.setProperty(name, value); };
+  // --header-full is rounded up to a whole pixel: a header ending part-way through a pixel left a thin line of the page
+  // showing under it for a moment while scrolling (Rich, round 16: "a white line flickers when I scroll").
+  const fit = () => { const h = bar.getBoundingClientRect().height; set("--header-full", `${Math.ceil(h)}px`); set("--header-h", `${Math.round(h)}px`); };
   headerWatch?.disconnect();
-  if (typeof ResizeObserver === "function") { headerWatch = new ResizeObserver(fit); headerWatch.observe(bar); }
+  // Round 134 (speed): the browser tells us the height when it has laid the page out (before it is shown), so it is never
+  // made to lay out the page an extra time just to be measured.
+  if (typeof ResizeObserver === "function") { headerWatch = new ResizeObserver(fit); headerWatch.observe(bar); } else fit();
 }
 window.addEventListener("resize", measureHeader, { passive: true });   // a different width can mean a different height
 // Round 116: on a keyboard, "/" (or Ctrl/⌘ + K) opens Search from anywhere — unless you are typing in a box.
@@ -826,6 +822,7 @@ document.addEventListener("change", (e) => {
 
 // Round 130b: the stylesheets are switched on by boot.js without holding up the loading screen — wait for them before drawing.
 await window.sbdslCss;
+window.sbdslFull?.();
 await Promise.all([drawHeader(), drawFooter(), drawFind()]);
 // A reload, or arriving with the browser's back / forward buttons, also returns to the same place.
 try { restoring = ["reload", "back_forward"].includes(performance.getEntriesByType("navigation")[0]?.type); } catch { /* top of the page */ }
@@ -857,7 +854,8 @@ scrollHint.setAttribute("aria-label", "Scroll down for more");
 mount(scrollHint, arrow("M12 16.5 5 9.6l1.4-1.4L12 13.7l5.6-5.5L19 9.6Z"));
 document.body.append(scrollHint, toTop);
 /** Show "scroll down" only at the top of a page that goes on well below the screen. */
-function drawScrollHint() {
+function drawScrollHint() { afterPaint(scrollHintNow); }
+function scrollHintNow() {
   const more = document.documentElement.scrollHeight - window.innerHeight;
   scrollHint.classList.toggle("show", more > 240 && window.scrollY < 80);
 }

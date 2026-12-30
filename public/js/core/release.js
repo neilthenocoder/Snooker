@@ -4,8 +4,13 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.111.0";
+export const SITE_VERSION = "1.112.0";
 export const CHANGES = [
+  "Round 134 — Speed: a page brings its own few style rules along and shows as soon as it arrives; the full stylesheets, the font and the scripts follow without holding it up",
+  "Speed: the scripts are joined into a few files and the database library comes from the website itself instead of another one (scripts/minify.mjs); the page is measured once instead of several times while it starts",
+  "Speed: the main pages and the newest stories are drawn once an hour from early morning to late evening, so the first visitor does not wait for them (netlify/functions/warm-pages.mjs)",
+  "Home page: the first story stays up a little longer before the banner moves on",
+  "Search engines: an address that doesn't exist now answers 404 (not found); match pages have a title and description of their own; the league, stories, teams and matches are described in the form search engines read (schema.org)",
   "Round 133 — Speed: Netlify now sends each public page already drawn, so the first visit shows the page instead of a black loading screen; the scripts take over in place afterwards (netlify/functions/page). A button pressed before they arrive is remembered",
   "Speed: logged-in people see their home page as it looked last time straight away too. It is kept on their own device only, and removed when they log out",
   "Loading screen: the logo appears once it has arrived, not as an empty box while it loads",

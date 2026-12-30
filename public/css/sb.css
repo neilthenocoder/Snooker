@@ -1061,10 +1061,10 @@ html body .sb-header .sb-drop { z-index: 120; }
 .sb-hero__dots button i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 2px; background: #fff; }
 .sb-hero__dots button[data-done] i { width: 100%; }
 .sb-hero__dots button[aria-current="true"] i { width: 100%; }
-.sb-hero__dots.is-auto button[aria-current="true"] i { width: 0; animation: sbFill var(--hero-ms, 6000ms) linear forwards; }
+.sb-hero__dots.is-auto button[aria-current="true"] i { width: 100%; transform-origin: 0 50%; animation: sbFill var(--hero-ms, 6000ms) linear both; }
 .sb-hero__dots.is-held button[aria-current="true"] i { animation-play-state: paused; }
 .sb-hero__dots button::before { content: ""; position: absolute; left: -4px; right: -4px; top: -20px; bottom: -20px; margin: 0; height: auto; }
-@keyframes sbFill { from { width: 0; } to { width: 100%; } }
+@keyframes sbFill { from { transform: scaleX(0); } to { transform: none; } }
 @media (max-width: 760px) { .sb-hero__dots button { width: 32px !important; } }
 
 /* Rankings on one row; In form and Breaks on the row underneath (Neil, round 106) */
