@@ -62,6 +62,7 @@ async function joined() {
     manualChunks(id, { getModuleInfo }) {
       if (id === main) return null;
       if (id === "library.js") return "library";
+      if (short(id) === "core/side.js") return "side";      // asked for by every page: nothing else may be merged into it
       const all = (from) => { const seen = new Set([from]), walk = (m) => { for (const d of getModuleInfo(m)?.importedIds ?? []) if (!seen.has(d)) { seen.add(d); walk(d); } }; walk(from); return seen; };
       const demo = all(join(js, "core/demo-client.js")).has(id);
       if (short(id).startsWith("pages/")) return null;

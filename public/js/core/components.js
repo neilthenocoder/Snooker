@@ -142,6 +142,8 @@ const backArrow = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.
 const sharePageIcon = html`<svg class="stroke-ico share-ico" viewBox="0 0 256 256" aria-hidden="true"><circle cx="64" cy="128" r="32"/><circle cx="176" cy="200" r="32"/><circle cx="176" cy="56" r="32"/><line x1="149.09" y1="73.3" x2="90.91" y2="110.7"/><line x1="90.91" y1="145.3" x2="149.09" y2="182.7"/></svg>`;
 /** The one Share button (the phone's share sheet, or the link copied on a computer — main.js). */
 export const shareButton = html`<button type="button" class="share-page" data-share-page>${sharePageIcon}<span>Share</span></button>`;
+/** The back button on its own: "‹ Home". */
+export const backLink = (label, href, cls = "") => html`<a class="back-link ${cls}" href="${href}">${backArrow}<span>${label}</span></a>`;
 export function breadcrumb(items) {
   if (!crumbs.trail) {
     // Round 44 (Rich: "back button on some league pages not working"): never point back at the page you are on.
@@ -150,7 +152,7 @@ export function breadcrumb(items) {
     // Rich, round 44: every page can be shared — the phone's share sheet, or the link copied on a computer (main.js).
     const share = shareButton;
     if (!up) return html`<nav class="back-nav only-share" aria-label="Share">${share}</nav>`;
-    return html`<nav class="back-nav" aria-label="Back"><a class="back-link" href="${up[1]}">${backArrow}<span>${up[0]}</span></a>${share}</nav>`;
+    return html`<nav class="back-nav" aria-label="Back">${backLink(up[0], up[1])}${share}</nav>`;
   }
   return trail(items);
 }

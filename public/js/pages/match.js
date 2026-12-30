@@ -155,7 +155,7 @@ export default async function match(view, { params, user }) {
           <div class="compare">${bar("Points", "points")}${bar("Wins", "wins")}${bar("Loss", "loss")}${bar("Brks", "brks")}</div>
         ` : html`<div class="notice">No frames entered yet${fx.status === "scheduled" ? " — check back on match night." : "."}</div>`}
         ${summary?.sentences.length ? panel("Head to head", html`<div class="h2h-summary">${summary.sentences.map((s) => html`<p>${s}</p>`)}</div>`) : ""}
-        ${panel("Past Meetings", resultsList(ctx, past, { scoreFn: (f) => { const s = matchScore(h2hFrames.get(f.id)); return `${s.home} - ${s.away}`; } }))}
+        ${panel("Past Meetings", resultsList(ctx, past, { scoreFn: (f) => { const s = matchScore(h2hFrames.get(f.id)); return html`<span class="score-tiles"><i>${s.home}</i><i>${s.away}</i></span>`; } }))}
       </div>`);
     if (chat) $("[data-chat-slot]", view)?.replaceWith(chat.button);
     // Round 40: the result as a square picture for social media.

@@ -3557,3 +3557,52 @@ html:not(#x) body:not(#sb):not(#y) #view .pp-tabs a.is-on { background: var(--sc
 
 /* 11. Draws & results: coming back from a scorecard, the match is in view, clear of the menu bar. */
 tr.dm { scroll-margin-top: calc(var(--header-h, 64px) + 40px); }
+
+/* ══ Round 135 (Rich, 30 December) ══ */
+/* 1. Home page banner: only the words and buttons open the story; the photo is still there to swipe. */
+.sb-fh__hit { display: flex; flex-direction: column; align-items: flex-start; gap: inherit; max-width: min(820px, 100%); }
+.sb-fh .sb-fh__track > .sb-fh__slide[data-slide] { pointer-events: none; }
+.sb-fh .sb-fh__track > .sb-fh__slide[aria-hidden="false"] .sb-fh__hit { pointer-events: auto; }
+
+/* 2. League tables on phones: the last column (Form) is hidden there, so the one before it gets the round corners. */
+@media (max-width: 760px) {
+  html:not(#x) body:not(#sb):not([data-page="admin"]) #view :is(table.data, .sb-lt) tbody tr:is(.hl, .lt-top, .lt-last, .lt-up, .lt-down, .lt-mine) > td:has(+ td:is(.lt-form-cell, .tb-form):last-child) { border-radius: 0 12px 12px 0 !important; }
+  html:not(#x) body:not(#sb):not([data-page="admin"]) #view :is(table.data, .sb-lt) .lt-form-cell { display: none !important; }
+}
+@media (max-width: 385px) { html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .lt-panel table.data :is(th, td):not(:first-child) { padding-left: 3px !important; padding-right: 4px !important; } }
+html:not(#x) body:not(#sb):not([data-page="admin"]) #view :is(table.data, .sb-lt) tbody tr.lt-mine > td:last-child { border-radius: 0 12px 12px 0; }
+
+/* 3. Player and team news: the row stops with its first picture in line with the page, not at the edge of the screen. */
+@media (max-width: 760px) { .pp-news { scroll-padding-inline: 16px; } }
+
+/* 4. Results: white buttons in one line that slides, fading out on the right (as the quick links on the home page). */
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .chips.chips--line { display: flex; flex-wrap: nowrap; gap: 10px; padding: 2px 0; border-radius: 0; background: none; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+html:not(#x) body:not(#sb):not(#y) #view .chips.chips--line.at-end { -webkit-mask-image: none; mask-image: none; }
+.chips--line::-webkit-scrollbar { display: none; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .chips--line > .tag-link { flex: none; display: inline-flex; align-items: center; height: 44px; padding: 0 18px !important; white-space: nowrap; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view :is(.chips--line > .tag-link:not(.on), .res-more > .btn) { background: var(--surface) !important; border-color: transparent !important; color: var(--ink) !important; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view :is(.chips--line > .tag-link:not(.on), .res-more > .btn):hover { background: var(--soft) !important; }
+
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .res-more { display: flex; flex-flow: row nowrap; gap: 10px; padding: 0; border: 0; background: none; }
+html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .res-more > .btn { flex: none; width: auto; }
+
+/* 5. Calendar: the back button in the bar that stays in view. */
+.cal-top .cal-back { display: none; flex: none; }
+.cal-top.has-back .cal-back { display: inline-flex; }
+@media (max-width: 720px) { .cal-top.has-back .cal-team { flex: 1 1 calc(100% - 108px); min-width: 0; } }
+
+/* 6. Match chat: room to breathe. */
+.cm-top { padding: 26px 20px 16px; }
+.cm-top div { gap: 4px; }
+.cm-top b { line-height: 1.2; }
+.cm-x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0 0 2px; line-height: 1; color: var(--ink); }
+.cm-tools { padding: 14px 20px; }
+.cm-sheet .cm-list { padding: 20px; gap: 16px; }
+.cm-foot { padding: 16px 20px; }
+.cm-login { margin: 0; }
+.cm-login .btn { width: 100%; min-height: 44px; justify-content: center; text-align: center; }
+
+/* 7. Past meetings: the score in black boxes, as everywhere else. */
+.score-tiles { display: inline-flex; gap: 3px; }
+.score-tiles i { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; background: var(--score-bg); color: var(--score-ink); font-style: normal; font-weight: 700; }

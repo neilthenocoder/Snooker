@@ -7,7 +7,7 @@ import { seasonContext } from "../core/context.js";
 import { loadCompetitions, table, currentCompetitions } from "../core/api.js";
 import { buildBracket, isEntry, roundName, compScoreText, placeLabel } from "../core/bracket.js";
 import { addDays } from "../core/schedule.js";
-import { breadcrumb, urls, liveSoonTag, zoneNote, seasonTitle } from "../core/components.js";
+import { breadcrumb, backLink, urls, liveSoonTag, zoneNote, seasonTitle } from "../core/components.js";
 import { SITE } from "../config.js";
 import { setTitle, adminEdit } from "../core/router.js";
 
@@ -133,7 +133,7 @@ export default async function calendar(view, { query }) {
   mount(view, html`<div class="wrap cal">
     ${breadcrumb([["Home", "/"], ["Calendar"]])}
     ${seasonTitle("Calendar", ctx.season)}${zoneNote()}
-    <div class="cal-top">
+    <div class="cal-top">${backLink("Home", "/", "cal-back")}
       <label class="cal-team"><span class="sr-only">Show matches for</span>
         <select data-team><option value="">All teams</option>${ctx.leagues.map((l) => html`<optgroup label="${l.name}">${ctx.teamsIn(l.id).map((t) => html`<option value="${t.id}" ${t.id === teamId ? "selected" : ""}>${t.name}</option>`)}</optgroup>`)}</select></label>
       <button type="button" class="cal-arrow" data-step="-1" aria-label="Earlier month">‹</button>
@@ -191,7 +191,11 @@ export default async function calendar(view, { query }) {
     });
   };
   window.addEventListener("scroll", onScroll, { passive: true });
-  return () => { view.removeEventListener("click", onClick); window.removeEventListener("scroll", onScroll); };   // the page container is reused, so tidy up
+  // Round 135 (Rich: "calendar page has no back button"): the page opens at today, far below its back button, so the bar
+  // that stays in view has one too, for as long as the one at the top is out of sight.
+  const back = new IntersectionObserver((seen) => $(".cal-top", view)?.classList.toggle("has-back", !seen.at(-1).isIntersecting));
+  back.observe($(".back-nav", view));
+  return () => { back.disconnect(); view.removeEventListener("click", onClick); window.removeEventListener("scroll", onScroll); };   // the page container is reused, so tidy up
 }
 
 /** Build and download an iCalendar file of the given events. */

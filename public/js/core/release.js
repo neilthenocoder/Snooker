@@ -4,8 +4,15 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.112.0";
+export const SITE_VERSION = "1.113.0";
 export const CHANGES = [
+  "Round 135 (Rich, 30 December) — Home page banner: only the headline, text and buttons open the story, not the whole photo",
+  "League tables on phones: the shaded rows are rounded on the right as well, like the home page",
+  "Player and team pages: the news pictures start in line with the rest of the page",
+  "Results: the choices are white buttons in one line that slides and fades out on the right; the chosen one is red",
+  "Calendar: a back button in the bar that stays at the top",
+  "Match chat: more room around the title, the messages and the login button",
+  "Match pages: scores of past meetings in black boxes",
   "Round 134 — Speed: a page brings its own few style rules along and shows as soon as it arrives; the full stylesheets, the font and the scripts follow without holding it up",
   "Speed: the scripts are joined into a few files and the database library comes from the website itself instead of another one (scripts/minify.mjs); the page is measured once instead of several times while it starts",
   "Speed: the main pages and the newest stories are drawn once an hour from early morning to late evening, so the first visitor does not wait for them (netlify/functions/warm-pages.mjs)",
