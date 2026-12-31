@@ -6,7 +6,7 @@
 //  at their own addresses, and anyone logged in still sees every link (that is how the first advert gets added).
 // ─────────────────────────────────────────────────────────────
 import { safeHref } from "./dom.js";
-import { anyRows, table } from "./api.js";
+import { anyRows } from "./api.js";
 
 /** An info page still holding the text it came with ("Placeholder — add your privacy policy under Admin…"). */
 export const isPlaceholderPage = (p) => {
@@ -29,7 +29,6 @@ export const socialHref = (u) => {
 const LISTS = {
   "/marketplace": ["market_ads", { status: "approved" }], "/hall-of-fame": ["hall_of_fame"], "/downloads": ["downloads"],
   "/merchandise": ["merchandise"], "/meetings": ["meetings"], "/sponsorship": ["sponsor_packages"],
-  "/rules": [async () => (await table("pages", "sort")).some((p) => (p.show_in_rules || p.slug === "rules") && !isPlaceholderPage(p))],
 };
 const KEY = "sbds-filled";
 let filled = null;        // the addresses above that have something on them; null = not known yet

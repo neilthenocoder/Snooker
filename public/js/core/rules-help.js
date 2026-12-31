@@ -10,6 +10,7 @@
 import { html, mount, $, raw, esc } from "./dom.js";
 import { table } from "./api.js";
 import { markup } from "./markup.js";
+import { isPlaceholderPage } from "./empties.js";
 
 /** A short guide to the rules of snooker (the league's own rules come first in the results). */
 export const SNOOKER_BASICS = [
@@ -25,11 +26,15 @@ export const SNOOKER_BASICS = [
   ["Conceding a frame", "A player may concede a frame (or the match). The frame goes to the opponent with the score as it stands; agree it with the other team and note it on the scorecard."],
 ];
 
+/** The Rules of Snooker, the last tab of the Rules page — unless the league has written an info page of its own for them. */
+export const SNOOKER_TAB = { slug: "rules-of-snooker", title: "Rules of Snooker", summary: "The full rules of the game: the equipment, the words used, how it is played, the players and the officials." };
+export const ownsSnookerRules = (p) => /rules of (the game|snooker)/i.test(p.title);
+
 let index = null;
 const words = (q) => q.toLowerCase().split(/[^a-z0-9£%]+/).filter((w) => w.length > 1);
 
 async function buildIndex() {
-  const pages = (await table("pages", "sort").catch(() => [])).filter((p) => p.show_in_rules || /rule|by-?law|constitution|handbook/i.test(p.title));
+  const pages = (await table("pages", "sort").catch(() => [])).filter((p) => (p.show_in_rules || /rule|by-?law|constitution|handbook/i.test(p.title)) && !isPlaceholderPage(p));
   const items = [];
   for (const p of pages) {
     const parts = String(p.body ?? "").split(/\n(?=#{1,3}\s)/);
@@ -37,10 +42,23 @@ async function buildIndex() {
       const head = part.match(/^#{1,3}\s+(.+)/)?.[1]?.trim();
       const text = part.replace(/^#{1,3}\s+.+\n?/, "").trim();
       if (!text && !head) continue;
+      // A numbered list of rules: each one is an answer of its own ("League Rules 12"), and opens at that rule.
+      const numbered = text.split(/\n(?=\d+[.)]\s)/).filter((x) => x.trim());
+      if (head && numbered.length > 2 && numbered.every((x) => /^\d+[.)]\s/.test(x))) {
+        const set = head.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        numbered.forEach((x, n) => items.push({ source: p.title, title: `${head}: rule ${n + 1}`, text: x.replace(/^\d+[.)]\s+/, "").replace(/\n {2,}/g, "\n").trim(), href: `/rules?p=${p.slug}#${set}-${n + 1}`, league: true }));
+        continue;
+      }
       items.push({ source: p.title, title: head || p.title, text, href: `/rules?p=${p.slug}`, league: true });
     }
   }
   for (const [title, text] of SNOOKER_BASICS) items.push({ source: "Rules of snooker (a short guide)", title, text, href: null, league: false });
+  // The full rules, one answer for each rule.
+  if (!pages.some(ownsSnookerRules)) {
+    const { SNOOKER_RULES } = await import("./snooker-rules.js");
+    for (const s of SNOOKER_RULES) for (const r of s.rules)
+      items.push({ source: `Rules of Snooker · Section ${s.n}`, title: `${r.n}. ${r.title}`, text: r.body.map(([, label, t]) => `${label ? `(${label}) ` : ""}${t}`).join("\n"), href: `/rules?p=${SNOOKER_TAB.slug}#s${s.n}-r${r.n}`, league: false });
+  }
   return items;
 }
 function find(items, q) {
@@ -63,7 +81,7 @@ export async function openRulesHelp() {
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2a8 8 0 1 0 4.9 14.3l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0 0 10 2Zm0 2a6 6 0 1 1 0 12 6 6 0 0 1 0-12Z"/></svg>
       <input type="search" placeholder="Stuck? Type a word: foul, free ball, re-spotted black, late, walkover…" aria-label="Search the rules" autocomplete="off">
       <button type="button" data-close aria-label="Close">×</button></div>
-    <div class="search-results" data-results><p class="search-hint">Searches the league's own rules and a short guide to the rules of snooker.</p>
+    <div class="search-results" data-results><p class="search-hint">Searches the league's own rules and the rules of snooker.</p>
       <div class="rh-chips">${["foul", "free ball", "re-spotted black", "miss", "touching ball", "concede"].map((w) => html`<button type="button" data-try="${w}">${w}</button>`)}</div></div>`);
   document.body.append(dlg);
   const input = $("input", dlg), results = $("[data-results]", dlg);
@@ -74,7 +92,7 @@ export async function openRulesHelp() {
     if (q.length < 2) return;
     const hits = find(index, q);
     mount(results, hits.length ? hits.map((h) => html`<details class="rh-hit" ${hits[0] === h ? "open" : ""}><summary><small>${h.source}</small><strong>${mark(h.title, q)}</strong></summary>
-        <div class="rh-text">${h.league ? markup(h.text) : html`<p>${mark(h.text, q)}</p>`}</div>
+        <div class="rh-text">${h.league ? markup(h.text) : h.text.split("\n").map((t) => html`<p>${mark(t, q)}</p>`)}</div>
         ${h.href ? html`<a class="btn small ghost" href="${h.href}" target="_blank" rel="noopener">Open the rules</a>` : ""}</details>`)
       : html`<p class="search-hint">Nothing found for “${q}”. Try another word — or ask the captain of the other team or the league secretary.</p>`);
   };

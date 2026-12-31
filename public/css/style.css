@@ -1495,28 +1495,7 @@ table.rich-table td { white-space: normal; vertical-align: top; }
 table.rich-table td:first-child { font-weight: 700; }
 
 /* ── rules page ── */
-.rule-tabs { display: flex; flex-wrap: wrap; gap: 0; margin: -8px 0 22px; border-bottom: 4px solid var(--ink); }
-.rule-tabs a { padding: 11px 18px; font: 700 16px var(--font-head); text-transform: uppercase; background: var(--surface); border: 1px solid var(--line); border-bottom: 0; margin-right: 4px; }
-.rule-tabs a.on { background: var(--scoreboard); color: #fff; border-color: var(--ink); }
-.rules-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
-.rules-layout.plain { grid-template-columns: minmax(0, 1fr); }
-.rules-toc { position: sticky; top: 16px; background: var(--surface); padding: 16px; max-height: calc(100vh - 32px); overflow: auto; }
-.rules-toc h4 { font-size: 14px; margin-bottom: 10px; }
-.rules-toc ol { list-style: none; margin: 0 0 14px; padding: 0; font-size: 14px; }
-.rules-toc li a { display: block; padding: 6px 0 6px 10px; border-left: 3px solid var(--line); font-weight: 700; }
-.rules-toc li.l2 a { padding-left: 22px; font-weight: 400; }
-.rules-toc li a:hover { border-left-color: var(--red); }
-.rules-body { padding: 26px 30px; }
-@media (max-width: 900px) {
-  .rules-layout { grid-template-columns: minmax(0, 1fr); }
-  .rules-toc { position: static; max-height: none; }
-  .rules-body { padding: 18px 16px; }
-  .rule-tabs a { padding: 10px 12px; font-size: 14px; }
-}
-@media print {
-  .site-header, .site-footer, #ticker, .rules-toc, .rule-tabs, .breadcrumb, .edit-page, .to-top, .demo-banner, .live-pops { display: none !important; }
-  body { background: var(--surface); } .rules-layout { display: block; } .rules-body { padding: 0; }
-}
+/* Its styles are in sb.css (round 137). */
 
 /* ── meetings ── */
 .meet-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }

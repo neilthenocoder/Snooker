@@ -4,8 +4,10 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.114.0";
+export const SITE_VERSION = "1.115.0";
 export const CHANGES = [
+  "Round 137 — The Rules page: the league and competition rules, and the full Rules of Snooker on a second tab, with a contents list, a print button and links from one rule to another",
+  "Every rule has its own address to share, and “Search the rules” (also on every scorecard) now looks through all of them and opens the right one",
   "Round 136 (Rich, league rule 10) — Admin → Teams → a team: “Team has pulled out” shows the league table before and after, with one button to confirm and an Undo that puts everything back",
   "When a team has pulled out: their matches stop counting for both teams and all the players (points, frames, ranking points, breaks), a line under the table says when, the matches still to come are cancelled, the opponents get a bye week and no reminder emails are sent",
   "The shield goes back to the team they took it from (or to whoever has beaten that team since); if they held it from the start of the season, the officer chooses who has it",
