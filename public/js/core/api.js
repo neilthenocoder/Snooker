@@ -240,6 +240,12 @@ export async function setFixtureStatus(fid, newStatus) {
   invalidate();
 }
 
+/** Round 138: postpone a league match and note which team called it off (null = the weather, or nobody). On a match that is already off, an officer changes who. */
+export async function callOffFixture(fid, by) {
+  await run(db.rpc("call_off_fixture", { fid, by_team: by }));
+  invalidate();
+}
+
 // ── realtime ─────────────────────────────────────────────────────
 /** Call `onChange` whenever any of `tables` changes. Returns an unsubscribe function. */
 export function subscribe(tables, onChange) {

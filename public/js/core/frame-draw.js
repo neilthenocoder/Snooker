@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────
 import { html, mount, $, $$, toast, confirmBox } from "./dom.js";
 import { badge } from "./components.js";
+import { FOUR_PLAYER_NIGHTS } from "./rules.js";
 
 const dice = html`<svg class="fd-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/></svg>`;
 const cross = html`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
@@ -46,9 +47,10 @@ export function drawSetup(el, opts) {
   const addChoices = (s) => {
     const exts = picked[s].filter((x) => !x.ext && !picked[s].some((y) => y.ext && y.player_id === x.player_id));
     const others = sides[s].others.filter((o) => !picked[s].some((x) => x.player_id === o.id));
+    const noExt = (sides[s].four ?? 0) >= FOUR_PLAYER_NIGHTS;       // its four-player nights are used up
     if (full(s) || (!exts.length && !others.length)) return "";
     return html`<label class="fd-add"><span>Someone else?</span><select data-add="${s}"><option value="">Add a player…</option>
-      ${exts.length ? html`<optgroup label="Plays a second frame (Ext)">${exts.map((x) => html`<option value="${x.player_id}|ext">${who(s, x.player_id).name} (Ext)</option>`)}</optgroup>` : ""}
+      ${exts.length && !noExt ? html`<optgroup label="Plays a second frame, drawn last (Ext) · ${sides[s].four ?? 0} of ${FOUR_PLAYER_NIGHTS} used">${exts.map((x) => html`<option value="${x.player_id}|ext">${who(s, x.player_id).name} (Ext)</option>`)}</optgroup>` : ""}
       ${[...new Set(others.map((o) => o.group))].map((g) => html`<optgroup label="${g}">${others.filter((o) => o.group === g).map((o) => html`<option value="${o.id}">${o.name}</option>`)}</optgroup>`)}
     </select></label>`;
   };

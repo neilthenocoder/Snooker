@@ -1,8 +1,9 @@
 import { html, mount, $, toast, readForm, fmtDate, fmtTime, fromLocalInput, toLocalInput, safeHref } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
-import { table, insertMany, setFixtureStatus, save, invalidate, signups, cueviewSubmissions, articleList } from "../core/api.js";
+import { table, insertMany, setFixtureStatus, callOffFixture, save, invalidate, signups, cueviewSubmissions, articleList } from "../core/api.js";
 import { isStaff, isMaster, canOpenSection, isMember } from "../core/auth.js";
-import { rearrangeBy, POSTPONE_WEEKS, isLiveNow } from "../core/rules.js";
+import { calledOffBy } from "../core/call-off.js";
+import { rearrangeBy, POSTPONE_DAYS, isLiveNow } from "../core/rules.js";
 import { resetDemo, databaseVersion, SCHEMA_VERSION } from "../core/db.js";
 import { DEMO_MODE } from "../config.js";
 import { roundRobin, addDays, londonISO } from "../core/schedule.js";
@@ -504,13 +505,22 @@ async function results(el) {
       { label: "Was due", cell: (f) => `${fmtDate(f.starts_at)} ${fmtTime(f.starts_at)}` },
       { label: "Match", cell: (f) => html`<a href="${urls.match(f)}">${ctx.team.get(f.home_team_id)?.name} vs ${ctx.team.get(f.away_team_id)?.name}</a>` },
       { label: "Rearrange by", cell: (f) => { const by = rearrangeBy(f); return html`<span class="${Date.parse(by) < Date.now() ? "overdue" : ""}">${fmtDate(by)}</span>`; } },
+      { label: "Called off by", cell: (f) => { const by = calledOffBy(f); return html`<select data-off-by="${f.id}" aria-label="Who called it off" style="margin:0;width:auto">
+          <option value="">Weather or nobody</option>${[f.home_team_id, f.away_team_id].map((id) => html`<option value="${id}" ${id === by ? "selected" : ""}>${ctx.team.get(id)?.name}</option>`)}</select>`; } },
       { label: "New date & time", cell: (f) => html`<input type="datetime-local" data-new-date="${f.id}" style="margin:0;width:auto">` },
       { label: "", cls: "right", cell: (f) => html`<span class="btn-row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn small ghost" data-suggest="${f.id}">Suggest dates</button><button class="btn small green" data-reschedule="${f.id}">Rearrange</button></span>` },
     ], postponed, { empty: "No postponed matches." }))}
     <div data-suggestions></div>
     <p class="muted"><b>How to postpone a match:</b> a captain or vice captain presses <b>Postpone</b> next to the match under My Team → Fixtures (before it starts),
       or you open its scorecard and press <b>Mark postponed</b>. It shows as “P - P” on the site, is left out of the tables, and waits here.
-      It should be re-arranged within ${POSTPONE_WEEKS} weeks: both captains see a reminder with the date on their My Team page. Give it a new date above and it goes back on the fixture list.</p></div>`);
+      It must be played within ${POSTPONE_DAYS} days: both captains see a reminder with the date on their My Team page. Give it a new date above and it goes back on the fixture list.
+      <b>Called off by:</b> if that team held the runabout shield, it passes to their opponents (league rule 13).</p></div>`);
+  $("#results-root").addEventListener("change", async (e) => {
+    const id = e.target.dataset.offBy;
+    if (!id) return;
+    try { await callOffFixture(id, e.target.value || null); toast("Saved"); } catch (err) { toast(err.message, "error"); }
+    results(el);
+  });
   $("#results-root").addEventListener("click", async (e) => {
     // Round 40: the free nights before the deadline (both teams free; bye weeks first; venue and key dates noted).
     if (e.target.dataset.suggest) {

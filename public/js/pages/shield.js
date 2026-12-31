@@ -17,7 +17,7 @@ export default async function shield(view, { params, query }) {
   adminEdit("leagues", league.id);
   sideContext({ league });
 
-  const shield = ctx.shield(league), { holderId, since, given, defences, history } = shield;
+  const shield = ctx.shield(league), { holderId, since, given, passed, defences, history } = shield;
   const holder = ctx.team.get(holderId), first = ctx.team.get(league.shield_team_id);
   const table = shieldTable(shield);
   const matches = history.filter((h) => h.fixture), changes = history.filter((h) => !h.defended).length;
@@ -35,7 +35,7 @@ export default async function shield(view, { params, query }) {
       ${shieldPicture(league)}
       <small>${ctx.season?.is_current === false ? "Holders at the end of the season" : "Current holders"}</small>
       ${holder ? html`<a class="shield-team" href="${urls.team(holder)}">${badge(holder)}<strong>${holder.name}</strong></a>` : html`<strong>–</strong>`}
-      <span>${!holderId ? "The league is choosing who holds it next" : since ? `Won it on ${fmtDate(since.starts_at)}` : given ? `Given it by the league on ${fmtDate(given)}` : "Holders since the start of the season"}${defences ? ` · defended it ${defences} time${defences > 1 ? "s" : ""} since` : ""}</span>
+      <span>${!holderId ? "The league is choosing who holds it next" : since ? `Won it on ${fmtDate(since.starts_at)}` : passed ? `It passed to them on ${fmtDate(given)}, when the holders called a match off` : given ? `Given it by the league on ${fmtDate(given)}` : "Holders since the start of the season"}${defences ? ` · defended it ${defences} time${defences > 1 ? "s" : ""} since` : ""}</span>
     </div>
     <div class="stats">
       <div class="stat"><b>${matches.length}</b>Shield matches</div>
@@ -57,7 +57,9 @@ export default async function shield(view, { params, query }) {
 
     ${panel("Where the shield has been", html`<ol class="shield-trail">
       <li class="start"><span class="when">Start of season</span><div><b>${first?.name ?? "–"}</b> begin the season as holders.</div></li>
-      ${history.map((h) => { if (!h.fixture) return html`<li class="moved"><span class="when">${fmtDate(h.given)}</span><div><b>${ctx.team.get(h.from)?.name}</b> pulled out of the league while holding the shield.
+      ${history.map((h) => { if (h.calledOff) return html`<li class="moved"><span class="when">${fmtDate(h.given)}</span><div><b>${ctx.team.get(h.from)?.name}</b> called off <a href="${urls.match(h.calledOff)}">their match with ${ctx.team.get(h.to)?.name}</a> while holding the shield.
+          <p>It passed to <b>${ctx.team.get(h.to)?.name}</b>.</p></div></li>`;
+        if (!h.fixture) return html`<li class="moved"><span class="when">${fmtDate(h.given)}</span><div><b>${ctx.team.get(h.from)?.name}</b> pulled out of the league while holding the shield.
           <p>${h.to ? html`The league gave it to <b>${ctx.team.get(h.to)?.name}</b>.` : "The league is choosing who holds it next."}</p></div></li>`;
         const from = ctx.team.get(h.from), ch = other(h), to = ctx.team.get(h.to);
         return html`<li class="${h.defended ? "kept" : "moved"}"><span class="when">${fmtDate(h.fixture.starts_at)}</span>
@@ -68,6 +70,6 @@ export default async function shield(view, { params, query }) {
     </ol>`)}
     ${outs.map((x) => { const m = shield.moves.find((y) => y.id === x.id);
       return html`<p class="muted">${x.team.name} pulled out of the league on ${fmtLongDate(x.at)}, so their matches no longer count.${m?.how === "returned" ? ` They held the shield at the time, so it went back to ${ctx.team.get(m.to)?.name}, the team they took it from.` : ""}</p>`; })}
-    <p class="muted">How it works: whoever holds the shield defends it in every league match they play. If they lose, the winners take it and defend it in their next match.</p>`}
+    <p class="muted">How it works: whoever holds the shield defends it in every league match they play. If they lose, the winners take it and defend it in their next match. If the holders call a match off, the shield passes to their opponents.</p>`}
   </div>`);
 }

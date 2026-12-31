@@ -50,6 +50,7 @@ export function teamMatchPoints({ framesFor }) {
 export const RULES_TEXT = `Team points: 1 per frame won. Player ranking: ${RULES.frameWinPoints} points per frame won, ` +
   `plus break points (${RULES.breakMinimum}–39 = 3, 40–49 = 4 … up to ${RULES.maxBreakPoints} for 140+). ` +
   `${RULES.extCountsForRanking ? "" : "A frame played as the extra (Ext) player counts for the team, not for the player's ranking. "}` +
+  `Teams level on points are split by most wins, then the results between them, then a play-off. ` +
   `Scores count as soon as they are saved on match night; they are official once the result is approved.`;
 
 /** "home" | "away" | null (frame not finished / not entered). */
@@ -76,8 +77,17 @@ const tableOrder = (a, b) =>
   b.pts - a.pts || b.w - a.w || (b.f - b.a) - (a.f - a.a) || a.name.localeCompare(b.name);
 const sameTableRank = (a, b) => a.pts === b.pts && a.w === b.w && a.f - a.a === b.f - b.a;
 
-/** League table: [{team, name, p, w, d, l, f, a, pts, pos}] — tied teams share a position. */
-export function leagueTable(teams, fixtures, framesByFixture) {
+/** The first season (by the year it starts) in which teams level on points are split as the 2026 AGM decided. */
+export const HEAD_TO_HEAD_FROM = 2026;
+export const splitsHeadToHead = (season) => Number(/\d{4}/.exec(season?.name ?? "")?.[0] ?? 0) >= HEAD_TO_HEAD_FROM;
+
+/**
+ * League table: [{team, name, p, w, d, l, f, a, pts, pos}] — tied teams share a position.
+ * `headToHead` (round 138, the 2026 AGM): teams level on points are split by most wins, then by the matches they played
+ * against each other (won, then frames won in them); still level, they share the place and a play-off decides it.
+ * Seasons before 2026-2027 keep the order they finished in: points, wins, then the difference in frames.
+ */
+export function leagueTable(teams, fixtures, framesByFixture, { headToHead = false } = {}) {
   const rows = new Map(teams.map((t) => [t.id, { team: t, name: t.name, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0, pts: 0 }]));
   for (const fx of fixtures) {
     if (!isCounted(fx)) continue;
@@ -91,7 +101,42 @@ export function leagueTable(teams, fixtures, framesByFixture) {
       r.pts += teamMatchPoints({ framesFor: forF, framesAgainst: againstF });
     }
   }
-  return assignPositions([...rows.values()].sort(tableOrder), sameTableRank);
+  const sorted = [...rows.values()].sort(tableOrder);
+  if (!headToHead) return assignPositions(sorted, sameTableRank);
+  const out = [], level = (a, b) => a.pts === b.pts && a.w === b.w;
+  for (let i = 0; i < sorted.length;) {
+    let j = i + 1;
+    while (j < sorted.length && level(sorted[i], sorted[j])) j++;
+    out.push(...(j - i > 1 ? splitLevel(sorted.slice(i, j), fixtures, framesByFixture) : [sorted[i]]));
+    i = j;
+  }
+  return assignPositions(out, (a, b) => level(a, b) && a.h2h?.w === b.h2h?.w && a.h2h?.f === b.h2h?.f);
+}
+/** Teams level on points and wins, in the order of the matches between them. Each row gets h2h: { w, f }. */
+function splitLevel(rows, fixtures, framesByFixture) {
+  const h = new Map(rows.map((r) => [r.team.id, { w: 0, f: 0 }]));
+  for (const fx of fixtures) {
+    const x = h.get(fx.home_team_id), y = h.get(fx.away_team_id);
+    if (!x || !y || !isCounted(fx)) continue;
+    const s = matchScore(framesByFixture.get(fx.id));
+    x.f += s.home; y.f += s.away;
+    if (s.home > s.away) x.w++; else if (s.away > s.home) y.w++;
+  }
+  // (Still level: the order they are listed in is only the order on the page — they share the place.)
+  return rows.map((r) => ({ ...r, h2h: h.get(r.team.id) })).sort((a, b) => b.h2h.w - a.h2h.w || b.h2h.f - a.h2h.f || tableOrder(a, b));
+}
+/**
+ * The play-offs a finished table needs (round 138): groups of teams that share a place with the title, promotion or
+ * relegation between them. Returns [{ teams: [row…], what: "the title" | "promotion" | "relegation" }].
+ */
+export function playOffs(rows, up, down) {
+  const lines = [[1, "the title"], [up, "promotion"], [rows.length - down, "relegation"]], found = [];
+  for (const [at, what] of lines) {
+    if (at < 1 || at >= rows.length || !rows[at].p || rows[at - 1].pos !== rows[at].pos) continue;
+    const teams = rows.filter((r) => r.pos === rows[at].pos);
+    if (!found.some((f) => f.teams[0] === teams[0])) found.push({ teams, what });
+  }
+  return found;
 }
 
 /** Player rankings: frameWinPoints per frame won + break points. */
@@ -177,6 +222,10 @@ export const isOut = (fixture) => ["void", "cancelled"].includes(fixture?.status
  *  - they have held it since the start of the season: nobody to give it back to, so it goes to the team the officer
  *    chose (shield_to) from that moment on. Until one is chosen, `needsChoice` is that team's id.
  *
+ * Round 138 (league rule 13): when the holders call a match off, the shield passes to their opponents that moment. Each
+ * fixture keeps who called it off, and when: called_off = [{ by: "<team id>", at: "<when>" }] (the weather counts as nobody).
+ * In the history that is { given: when, from, to, calledOff: fixture }, with no `fixture`: nothing was played.
+ *
  * Returns { holderId, since (fixture or null), given (when an officer gave it to them, or null), defences, needsChoice,
  * startId, gone (Set of team ids), moves (what each team pulling out did to the shield: [{ id, how: "kept" | "returned" |
  * "chosen", to }]), history: [{ fixture, from, to, defended }] } — an officer's choice is in the
@@ -185,18 +234,28 @@ export const isOut = (fixture) => ["void", "cancelled"].includes(fixture?.status
 export function shieldHolder(league, fixtures, framesByFixture, out = []) {
   const startId = league.shield_team_id ?? null, gone = new Set(), moves = [];
   const first = { holderId: startId, since: null, given: null };
-  const played = !startId ? [] : fixtures.filter((f) => f.league_id === league.id && isCounted(f))
-    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  // Everything that can move the shield, in order: { fx, at } for a match, and with `by` for one that team called off.
+  const mine = !startId ? [] : fixtures.filter((f) => f.league_id === league.id);
+  const events = [...mine.filter(isCounted).map((fx) => ({ fx, at: fx.starts_at })),
+    ...mine.flatMap((fx) => (fx.called_off ?? []).filter((c) => c.by).map((c) => ({ fx, at: c.at, by: c.by })))]
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const plays = (fx, id) => fx.home_team_id === id || fx.away_team_id === id;
   // Play the matches through from a holder: one line for each shield match, with who holds it afterwards.
-  const walk = (now, matches) => matches.flatMap((fx) => {
+  const walk = (now, list) => list.flatMap((ev) => {
+    const { fx } = ev;
     if (!now.holderId || !plays(fx, now.holderId)) return [];
+    if (ev.by) {
+      if (ev.by !== now.holderId) return [];                    // the challengers called it off: it stays where it is
+      const from = now.holderId, to = fx.home_team_id === from ? fx.away_team_id : fx.home_team_id;
+      now = { holderId: to, since: null, given: ev.at, passed: true };
+      return [{ given: ev.at, from, to, defended: false, calledOff: fx, ev, after: now }];
+    }
     const s = matchScore(framesByFixture.get(fx.id)), from = now.holderId, isHome = fx.home_team_id === from;
     const lost = isHome ? s.away > s.home : s.home > s.away;
     if (lost) now = { holderId: isHome ? fx.away_team_id : fx.home_team_id, since: fx, given: null };
-    return [{ fixture: fx, from, to: now.holderId, defended: !lost, after: now }];
+    return [{ fixture: fx, from, to: now.holderId, defended: !lost, ev, after: now }];
   });
-  let trail = walk(first, played);
+  let trail = walk(first, events);
   const holding = () => trail.at(-1)?.after ?? first;
   const stillIn = (fx) => !gone.has(fx.home_team_id) && !gone.has(fx.away_team_id);
 
@@ -210,18 +269,18 @@ export function shieldHolder(league, fixtures, framesByFixture, out = []) {
     if (!gone.has(back.holderId)) {
       moves.push({ id: team.id, how: "returned", to: back.holderId });
       const taken = trail[i + 1];                               // the match in which the shield was taken from them
-      trail = [...trail.slice(0, i + 1), ...walk(back, played.slice(played.indexOf(taken.fixture) + 1).filter(stillIn))];
+      trail = [...trail.slice(0, i + 1), ...walk(back, events.slice(events.indexOf(taken.ev) + 1).filter((ev) => stillIn(ev.fx)))];
     } else {
       const to = team.shield_to && !gone.has(team.shield_to) ? team.shield_to : null;
       moves.push({ id: team.id, how: "chosen", to });
       const chosen = { given: team.at, from: team.id, to, defended: false, after: { holderId: to, since: null, given: team.at } };
-      trail = [...trail, chosen, ...walk(chosen.after, played.filter((fx) => fx.starts_at > team.at && stillIn(fx)))];
+      trail = [...trail, chosen, ...walk(chosen.after, events.filter((ev) => Date.parse(ev.at) > Date.parse(team.at) && stillIn(ev.fx)))];
     }
   }
   const now = holding();
   // A defence against (or by) a team that has pulled out no longer counts. A match in which the shield changed hands stays
   // in the story, because the holder after it kept the shield.
-  const history = trail.filter((h) => !h.fixture || !h.defended || stillIn(h.fixture)).map(({ after, ...h }) => h);
+  const history = trail.filter((h) => !h.fixture || !h.defended || stillIn(h.fixture)).map(({ after, ev, ...h }) => h);
   const from = now.since?.starts_at ?? now.given ?? "";
   const defences = history.filter((h) => h.fixture && h.defended && h.to === now.holderId && h.fixture.starts_at > from).length;
   return { ...now, defences, needsChoice: startId && !now.holderId ? trail.at(-1).from : null, startId, gone, moves, history };
@@ -236,7 +295,7 @@ export function shieldTable({ history, gone = new Set() }) {
   const rows = new Map();
   const row = (id) => rows.get(id) ?? rows.set(id, { teamId: id, won: 0, defended: 0, wins: 0, lost: 0, tried: 0 }).get(id);
   for (const h of history) {
-    if (!h.fixture) continue;                                   // given to them by an officer: not a win
+    if (!h.fixture) continue;                                   // given to them, or passed on when a match was called off: not a win
     const challenger = [h.fixture.home_team_id, h.fixture.away_team_id].find((id) => id !== h.from);
     if (h.defended) { row(h.from).defended++; row(challenger).tried++; }
     else { row(h.to).won++; row(h.from).lost++; }
@@ -257,6 +316,19 @@ export function isShieldMatch(shield, fixture) {
 // ── Extra (Ext) players ──────────────────────────────────────────
 /** Each player may play as the extra player once a season. */
 export const EXT_PER_SEASON = 1;
+/** Round 138 (the 2026 AGM): a team may play a match with four players this many times a season. draw_frames() checks it too. */
+export const FOUR_PLAYER_NIGHTS = 5;
+/** Map of teamId → Set of the fixtures it played with an extra (Ext) player: its four-player nights so far. */
+export function fourPlayerNights(frames, fixtureById) {
+  const nights = new Map();
+  for (const f of frames) {
+    const fx = fixtureById.get(f.fixture_id);
+    if (!fx || isOut(fx) || !isCounted(fx)) continue;           // a draw for a match not started yet, or one that no longer counts
+    for (const [side, team] of [["home", fx.home_team_id], ["away", fx.away_team_id]])
+      if (f[`${side}_ext`]) (nights.get(team) ?? nights.set(team, new Set()).get(team)).add(fx.id);
+  }
+  return nights;
+}
 /** Round 112 (Rich): a player from another team (e.g. a Rees League player in a Victory League match) can be drafted in
  *  this many times a season. The scorecard lists them under "Drafted in" and won't save a 4th. */
 export const DRAFT_PER_SEASON = 3;
@@ -338,13 +410,13 @@ export const isLiveSoon = (m, now = Date.now()) => !!m?.starts_at && ["scheduled
   && Date.parse(m.starts_at) > now && Date.parse(m.starts_at) - now <= LIVE_SOON_MINUTES * 60e3;
 
 // ── Postponed matches ────────────────────────────────────────────
-/** A postponed match must be rearranged within this many weeks. */
-export const POSTPONE_WEEKS = 3;
+/** A postponed match must be played within this many days (league rule 12). */
+export const POSTPONE_DAYS = 28;
 
 /** The date a postponed fixture must be rearranged by (ISO), or null. */
 export function rearrangeBy(fixture) {
   const from = fixture.postponed_at || fixture.starts_at;
-  return from ? new Date(Date.parse(from) + POSTPONE_WEEKS * 7 * 864e5).toISOString() : null;
+  return from ? new Date(Date.parse(from) + POSTPONE_DAYS * 864e5).toISOString() : null;
 }
 
 // ── Old results without a scorecard ──────────────────────────────
@@ -408,6 +480,16 @@ export function pairsEquation(handicapsA, handicapsB) {
   const a = sum(handicapsA), b = sum(handicapsB);
   const big = Math.max(a, b), small = Math.min(a, b);
   return { a, b, text: `${sign(big)} − ${small < 0 ? `(${sign(small)})` : sign(small)} = ${big - small}`, sign };
+}
+/**
+ * The away player's extra points in a competition match (Admin → Competitions). Round 138: when they were brought in part
+ * way through (away_start_from), the matches finished before that day were played without them, and stay that way.
+ */
+export function awayStart(c, match) {
+  if (!c?.handicap) return 0;
+  const when = match?.starts_at ?? match?.result_at;
+  if (c.away_start_from && match?.status === "completed" && when && when.slice(0, 10) < c.away_start_from) return 0;
+  return Number(c.away_start) || 0;
 }
 /** Which way a competition's handicaps work (see handicapStarts). */
 export const handicapMode = (competition) => (competition?.kind === "Doubles" ? "pairs" : "difference");

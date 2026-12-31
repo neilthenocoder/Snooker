@@ -4,8 +4,13 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.115.0";
+export const SITE_VERSION = "1.116.0";
 export const CHANGES = [
+  "Round 138 (the rule sheet and the 2026 AGM) — A match that is called off must be played within 28 days (was 3 weeks)",
+  "Calling a match off asks who is doing it: if the holders of the runabout shield do, it passes to their opponents (rule 13). The weather counts as nobody. The league can correct it under Admin → Results",
+  "League tables from 2026-2027: teams level on points are split by most wins, then the results between them; still level at the end, a line under the table says a play-off is needed",
+  "Four-player teams: My Team shows how many of the five nights are used, a sixth is stopped, and the match night draw always puts the extra player last",
+  "Seniors: the away player's 5 extra points are added on the scorecard. Matches already finished keep their scores as they were",
   "Round 137 — The Rules page: the league and competition rules, and the full Rules of Snooker on a second tab, with a contents list, a print button and links from one rule to another",
   "Every rule has its own address to share, and “Search the rules” (also on every scorecard) now looks through all of them and opens the right one",
   "Round 136 (Rich, league rule 10) — Admin → Teams → a team: “Team has pulled out” shows the league table before and after, with one button to confirm and an Undo that puts everything back",

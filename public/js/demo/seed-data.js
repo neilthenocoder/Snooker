@@ -502,7 +502,7 @@ The league table is decided on frames won: one point for every frame.
 
 # 4. Postponements
 - A captain may postpone a match **before it starts** by telling the opposing captain and the league secretary.
-- A postponed match must be re-arranged **within three weeks**.
+- A postponed match must be re-arranged **within 28 days**.
   - Both captains see the date it must be played by on their My Team page.
   - Matches not played in time are referred to the committee.
 

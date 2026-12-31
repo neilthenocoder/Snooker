@@ -7,7 +7,9 @@
 // ─────────────────────────────────────────────────────────────
 import { icon } from "./icons.js";
 import { html, mount, $, toast, fmtDate, fmtTime, ukDay, todayUK, confirmBox } from "../core/dom.js";
-import { setFixtureStatus, save, invalidate, currentCompetitions, auditLog, table, subscribe } from "../core/api.js";
+import { askCallOff } from "../core/call-off.js";
+import { setFixtureStatus, callOffFixture, save, invalidate, currentCompetitions, auditLog, table, subscribe } from "../core/api.js";
+import { seasonContext } from "../core/context.js";
 import { db, run } from "../core/db.js";
 import { buildBracket, isEntry, roundName, compScoreText } from "../core/bracket.js";
 import { canOpenSection, isMaster } from "../core/auth.js";
@@ -114,7 +116,7 @@ export async function tonightPanel(el, user) {
     if (!t) return;
     try {
       if (t.dataset.approve) { t.disabled = true; await setFixtureStatus(t.dataset.approve, "approved"); toast("Result approved"); }
-      else if (t.dataset.postpone) { if (!(await confirmBox("Postpone this match? It shows as P - P and waits under Results to approve for a new date."))) return; t.disabled = true; await setFixtureStatus(t.dataset.postpone, "postponed"); toast("Match postponed"); }
+      else if (t.dataset.postpone) { const c = await seasonContext(), by = await askCallOff(c, c.fixture.get(t.dataset.postpone)); if (by === undefined) return; t.disabled = true; await callOffFixture(t.dataset.postpone, by); toast("Match postponed"); }
       else if (t.dataset.cupPostpone) { if (!(await confirmBox("Postpone this cup match?"))) return; t.disabled = true; await save("competition_matches", { id: t.dataset.cupPostpone, status: "postponed" }); toast("Cup match postponed"); }
       else return;
       await draw();

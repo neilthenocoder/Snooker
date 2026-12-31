@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────
 import { buildSeed } from "../demo/seed-data.js";
 import { SCHEMA_VERSION } from "./version.js";
+import { fourPlayerNights, FOUR_PLAYER_NIGHTS } from "./rules.js";
 import { DEFAULT_SUPPORT_CATEGORIES } from "./support.js";
 
 const KEY = "sbdsl-demo-db-v15";
@@ -404,6 +405,19 @@ export const demoClient = {
     if (name === "schema_version") return { data: SCHEMA_VERSION, error: null };
     // Round 57: sending anything to the league needs a login (as the database: see the end of schema.sql).
     if (["enter_competitions", "submit_memory", "submit_cueview", "support_staff", "set_chat_off"].includes(name) && !me()) return { data: null, error: { message: "Please log in first" } };
+    if (name === "call_off_fixture") {
+      // Mirrors call_off_fixture() in supabase/schema.sql (round 138).
+      const fx = state.tables.fixtures.find((f) => f.id === args.fid), by = args.by_team ?? null, who = me();
+      const officer = who && !["captain", "vice_captain", "player"].includes(who.role);
+      if (!fx) return { data: null, error: { message: "That match is not on the website" } };
+      if (by && ![fx.home_team_id, fx.away_team_id].includes(by)) return { data: null, error: { message: "That team is not playing in this match" } };
+      if (!officer && by && by !== who?.team_id) return { data: null, error: { message: "You can only answer for your own team" } };
+      if (fx.status !== "postponed") { const r = await demoClient.rpc("set_fixture_status", { fid: fx.id, new_status: "postponed" }); if (r?.error) return r; }
+      else if (!officer) return { data: null, error: { message: "This match is already off" } };
+      fx.called_off = [...(fx.called_off ?? []).filter((c) => c.at !== fx.postponed_at), ...(by ? [{ by, at: fx.postponed_at }] : [])];
+      persist(); emit("fixtures", [fx]);
+      return { data: null, error: null };
+    }
     if (name === "set_fixture_status") {
       const fx = state.tables.fixtures.find((f) => f.id === args.fid);
       if (args.new_status === "submitted" && !fx.scorecard_url) return { data: null, error: { message: "Upload a photo of the paper scorecard before submitting the result" } };
@@ -550,7 +564,11 @@ export const demoClient = {
       if (!home.length || home.length > 10 || home.length !== away.length) return { data: null, error: { message: "Both teams need the same number of players" } };
       const shuffle = (list) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
       // Someone in twice plays their first frame as themselves, their second as Ext (as the database does).
-      const extLast = (list) => { const seen = new Set(); return list.map((x) => { const ext = seen.has(x.player_id); seen.add(x.player_id); return { player_id: x.player_id, ext }; }); };
+      // Round 138: that extra frame is always the last on the card.
+      const extLast = (list) => { const seen = new Set(); return list.map((x) => { const ext = seen.has(x.player_id); seen.add(x.player_id); return { player_id: x.player_id, ext }; }).sort((x, y) => x.ext - y.ext); };
+      const isFour = (list) => new Set(list.map((x) => x.player_id)).size < list.length, used = fourPlayerNights(t.frames.filter((f) => f.fixture_id !== fx.id), new Map(t.fixtures.filter((f) => f.season_id === fx.season_id).map((f) => [f.id, f])));
+      for (const [list, id] of [[home, fx.home_team_id], [away, fx.away_team_id]])
+        if (isFour(list) && (used.get(id)?.size ?? 0) >= FOUR_PLAYER_NIGHTS) return { data: null, error: { message: `${t.teams.find((x) => x.id === id)?.name} have already played with four players ${FOUR_PLAYER_NIGHTS} times this season` } };
       const row = { fixture_id: fx.id, home: extLast(shuffle(home)), away: extLast(shuffle(away)), drawn_by: who?.full_name || who?.email || null, drawn_at: new Date().toISOString() };
       draws.push(row);
       t.frames = t.frames.filter((f) => f.fixture_id !== fx.id);
