@@ -24,11 +24,12 @@ export default async function results(view, { query }) {
   const which = query.get("show") ?? "";            // "" = everything, a league id, or "cups"
   let shown = PER_PAGE;
 
-  const league = ctx.fixtures.filter((f) => ctx.hasResult(f) && f.status !== "in_progress").map((f) => {
+  // Round 136: results of a team that has pulled out stay in the list, marked — they don't count any more.
+  const league = [...ctx.fixtures.filter((f) => ctx.hasResult(f) && f.status !== "in_progress"), ...ctx.outFixtures.filter((f) => f.status === "void")].map((f) => {
     const s = ctx.scoreOf(f);
     return { when: f.starts_at, group: f.league_id, title: shortName(ctx.league.get(f.league_id) ?? { name: "League" }),
       home: ctx.team.get(f.home_team_id)?.name, away: ctx.team.get(f.away_team_id)?.name, score: `${s.home} – ${s.away}`,
-      href: urls.match(f), won: s.home > s.away ? "h" : s.away > s.home ? "a" : "" };
+      href: urls.match(f), won: s.home > s.away ? "h" : s.away > s.home ? "a" : "", out: !!f.out };
   });
   const comp = cups.filter((c) => (c.season_id ?? current?.id) === ctx.season?.id).map((c) => ({ ...c, group: "cups" }));
   const all = [...league, ...comp].filter((r) => !which || r.group === which)
@@ -47,7 +48,7 @@ export default async function results(view, { query }) {
         ${comp.length || which === "cups" ? html`<a class="tag-link ${which === "cups" ? "on" : ""}" href="${link("cups")}">Competitions</a>` : ""}
       </div></div>
     ${days.size ? [...days].slice(0, shown).map(([day, rows]) => panel(day === "undated" ? "Date not set" : fmtDate(day), html`<div class="res-list wide">
-      ${rows.map((r) => html`<a class="res-mini" href="${r.href}"><small>${r.title}</small>
+      ${rows.map((r) => html`<a class="res-mini ${r.out ? "is-out" : ""}" href="${r.href}"><small>${r.title}${r.out ? " · doesn't count" : ""}</small>
         <span class="${r.won === "h" ? "won" : r.won ? "lost" : ""}">${r.home}</span>${scoreBox(r)}<span class="${r.won === "a" ? "won" : r.won ? "lost" : ""}">${r.away}</span></a>`)}</div>`))
       : html`<div class="empty box">No results yet${which ? " for this choice" : ""}.</div>`}
     ${days.size > shown ? html`<button type="button" class="btn ghost" data-more style="align-self:center">Show earlier results (${days.size - shown} more match day${days.size - shown > 1 ? "s" : ""})</button>` : ""}

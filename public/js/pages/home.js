@@ -9,14 +9,14 @@ import { openForEntry } from "./enter.js";
 import { seasonContext, sideBoxData } from "../core/context.js";
 import { articles, settings, upcomingMatches, loadCompetitions, subscribe, table, liveMatches, currentCompetitions } from "../core/api.js";
 import { deadlineWarnings, deadlineBar } from "../core/comp-deadlines.js";
-import { matchScore, shieldHolder, isLiveNow, isAwaitingResult } from "../core/rules.js";
+import { matchScore, isLiveNow, isAwaitingResult } from "../core/rules.js";
 import { buildBracket, isEntry, walkoverSide, roundName, winnerSide } from "../core/bracket.js";
 import { answered, articleCueview } from "../core/cueview.js";
 import { leagueTablePanel, rankingsPanel, sidebar, panel, picture, urls, badge, avatar, articleThumb, shortName, latestNews, trophy, shieldPicture, resultsBox } from "../core/components.js";
 import { SITE } from "../config.js";
 import { menuMore } from "../core/menu.js";
 import { newsletterBox, wireNewsletterBox } from "../core/popups.js";
-import { leagueMarks, provisionalNote, rankMoves } from "../core/components.js";
+import { leagueMarks, provisionalNote, rankMoves, shieldSince } from "../core/components.js";
 import { setTitle, adminEdit } from "../core/router.js";
 import { competitionSummaries } from "./competitions.js";
 import { loadForm, formBadge, formChips } from "../core/form.js";
@@ -458,17 +458,16 @@ function breaksCard(ctx, leagues) {
 
 /** The Runabout Shield holders: each league's shield, who holds it, since when and how many defences. */
 function shieldHolders(ctx) {
-  const shields = ctx.leagues.filter((l) => l.shield_team_id).map((l) => ({ l, ...shieldHolder(l, ctx.fixtures, ctx.framesByFixture) }));
+  const shields = ctx.leagues.filter((l) => l.shield_team_id).map((l) => ({ l, sh: ctx.shield(l) }));
   if (!shields.length) return "";
   return html`<div class="sb-section-head"><div><h2>Runabout Shield holders</h2><p>Win a league match against the holders and the shield is yours.</p></div></div>
-    <div class="sb-shields">${shields.map(({ l, holderId, since, history }) => {
-      const t = ctx.team.get(holderId);
-      const defences = history.filter((h) => h.to === holderId && h.defended && (!since || h.fixture.starts_at > since.starts_at)).length;
+    <div class="sb-shields">${shields.map(({ l, sh }) => {
+      const t = ctx.team.get(sh.holderId);
       return html`<a class="sb-card sb-shield" href="${urls.shield(l)}">
         <span class="sb-shield__pic">${shieldPicture(l)}</span>
         <span class="sb-shield__text"><span class="sb-kicker">${l.shield_name || `${l.name} Runabout Shield`}</span>
           <span class="sb-shield__holder">${t ? crestOf(ctx, t) : ""}<b>${t?.name ?? "–"}</b></span>
-          <span class="sb-meta">${since ? `Won ${fmtDate(since.starts_at)}` : "Holders since the start of the season"}${defences ? ` · ${defences} defence${defences > 1 ? "s" : ""}` : ""}</span></span>
+          <span class="sb-meta">${shieldSince(sh)}</span></span>
         <span class="sb-spot__go">${sbIcon(ICON.right)}</span></a>`;
     })}</div>`;
 }
@@ -1189,17 +1188,16 @@ function stripColours(site) {
 
 // ── shields, spotlights, CueViews ─────────────────────────────
 function shieldsBox(ctx) {
-  const shields = ctx.leagues.filter((l) => l.shield_team_id).map((l) => ({ l, ...shieldHolder(l, ctx.fixtures, ctx.framesByFixture) }));
+  const shields = ctx.leagues.filter((l) => l.shield_team_id).map((l) => ({ l, sh: ctx.shield(l) }));
   if (!shields.length) return "";
   // One slim row for each shield: its picture (small), who holds it and since when. The whole row opens the shield's history.
-  return panel("Shield holders", html`<div class="shield-rows">${shields.map(({ l, holderId, since, history }) => {
-    const t = ctx.team.get(holderId);
-    const defences = history.filter((h) => h.to === holderId && h.defended && (!since || h.fixture.starts_at > since.starts_at)).length;
+  return panel("Shield holders", html`<div class="shield-rows">${shields.map(({ l, sh }) => {
+    const t = ctx.team.get(sh.holderId);
     return html`<a class="shield-row" href="${urls.shield(l)}" title="See where the ${l.shield_name || "shield"} has been this season">
       ${shieldPicture(l)}
       <div><small>${l.shield_name || `${l.name} Runabout Shield`}</small>
         <strong>${t ? badge(t) : ""}<span>${t?.name ?? "–"}</span></strong>
-        <em>${since ? `Won ${fmtDate(since.starts_at)}` : "Holders since the start of the season"}${defences ? ` · ${defences} defence${defences > 1 ? "s" : ""}` : ""}</em></div>
+        <em>${shieldSince(sh)}</em></div>
       <i aria-hidden="true">›</i>
     </a>`;
   })}</div>`);

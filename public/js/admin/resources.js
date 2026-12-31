@@ -24,13 +24,14 @@ import { icon } from "./icons.js";
 import { HOME_SECTIONS } from "../core/home-blocks.js";
 import { html, fmtDate, fmtTime, ukDay, toast } from "../core/dom.js";
 import { adminUsers } from "../core/db.js";
-import { STATUSES } from "../core/rules.js";
+import { STATUSES, markPulledOut } from "../core/rules.js";
 
 /**
  * Round 54 (Rich): how complete a fixture's scorecard is, as a coloured pill in the Fixtures list —
  * green finished, yellow under way or waiting for approval, red postponed or overdue, grey still to come.
  */
 export function fixtureState(f) {
+  if (f.out_status) return { cls: f.out_status, label: f.out_status === "void" ? "Doesn't count (a team pulled out)" : "Cancelled (a team pulled out)", rank: 6 };
   const past = Date.parse(f.starts_at) < Date.now() - 6 * 36e5;
   if (f.status === "approved") return { cls: "approved", label: "Complete", rank: 5 };
   if (f.status === "submitted") return { cls: "submitted", label: "Waiting for approval", rank: 1 };
@@ -48,7 +49,7 @@ import { CONTACT_RULE } from "../core/comp-deadlines.js";
 import { HEADLINE_MAX, HEADLINE_GOOD, tagsOf } from "../core/components.js";
 import { AD_PAGES } from "../core/ads.js";
 import { yearFrom, splitSeasons } from "../core/past-winners.js";
-import { save, seoPages, saveSeoPage, deleteSeoPage, allRows, upsertRow, articleStatus } from "../core/api.js";
+import { save, table, seoPages, saveSeoPage, deleteSeoPage, allRows, upsertRow, articleStatus } from "../core/api.js";
 
 /** Fill in an award's shown name from the player or team picked for it (unless a different name was typed). */
 function awardName(row, refs, prefix) {
@@ -72,6 +73,11 @@ const fontOptions = (builtIn) => (row) => ["", ...new Set([...builtIn.slice(1), 
 export const RESOURCES = {
   fixtures: {
     label: "Fixtures", table: "fixtures", order: "starts_at",
+    // Round 136: matches of a team that has pulled out say so in the list. (Only the label: the fixture itself is never changed.)
+    load: async (rows) => {
+      const teams = new Map((await table("teams", "name")).map((t) => [t.id, t]));
+      return rows.map((f) => { const m = markPulledOut(f, teams, true); return m.out ? { ...f, out_status: m.status } : f; });
+    },
     filters: ["season_id", "league_id", "status"],
     // Rich, round 54: the latest match night at the top (no scrolling miles to find it), then the ones coming up.
     sorts: [
@@ -168,6 +174,8 @@ export const RESOURCES = {
     label: "Teams", table: "teams", order: "name", filters: ["league_id"],
     columns: ["logo_url", "name", "league_id", "venue_id", "active"],
     rowActions: [{ label: "View", title: "Open the team's page on the website", href: (row) => `/team/${row.slug}` }],
+    // Round 136 (league rule 10): "Team has pulled out", under the form.
+    below: (el, row) => import("./pull-out.js").then((m) => m.pullOutPanel(el, row.id)),
     fields: [
       { name: "name", label: "Team name", type: "text", required: true },
       { name: "slug", label: "Web address (auto)", type: "slug", from: "name" },

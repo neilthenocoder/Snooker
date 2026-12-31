@@ -114,11 +114,11 @@ PAGES["/teams"] = PAGES["/fixtures"];
 const ABOUT = {
   team: ["teams", "name,logo_url", (r) => [r.name, `${r.name}: fixtures, results, squad and league position.`, r.logo_url,
     (o) => ({ "@type": "SportsTeam", name: r.name, sport: "Snooker", ...(web(r.logo_url) ? { logo: r.logo_url } : {}), memberOf: { "@id": `${o}/#league` }, up: ["Fixtures", "/fixtures"] })]],
-  match: ["fixtures", "starts_at,status,home:teams!fixtures_home_team_id_fkey(name,slug),away:teams!fixtures_away_team_id_fkey(name,slug),venue:venues(name,address)", (r) => r.home && r.away && [`${r.home.name} v ${r.away.name}`,
+  match: ["fixtures", "starts_at,status,season_id,home:teams!fixtures_home_team_id_fkey(*),away:teams!fixtures_away_team_id_fkey(*),venue:venues(name,address)", (r) => r.home && r.away && [`${r.home.name} v ${r.away.name}`,
     `${r.home.name} v ${r.away.name}, ${new Date(r.starts_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/London" })}: ${r.status === "approved" ? "the result, every frame and the breaks" : "when, where and earlier meetings"}.`, "",
     (o) => { const side = (t) => ({ "@type": "SportsTeam", name: t.name, url: `${o}/team/${t.slug}` });
       return { "@type": "SportsEvent", name: `${r.home.name} v ${r.away.name}`, sport: "Snooker", startDate: r.starts_at, homeTeam: side(r.home), awayTeam: side(r.away), organizer: { "@id": `${o}/#league` },
-        eventStatus: `https://schema.org/${r.status === "postponed" ? "EventPostponed" : "EventScheduled"}`, ...(r.venue ? { location: { "@type": "Place", name: r.venue.name, ...(r.venue.address ? { address: r.venue.address } : {}) } } : {}), up: ["Fixtures", "/fixtures"] }; }], "code"],
+        eventStatus: `https://schema.org/${[r.home, r.away].some((t) => t.pulled_out?.[r.season_id]) && r.status !== "approved" ? "EventCancelled" : r.status === "postponed" ? "EventPostponed" : "EventScheduled"}`, ...(r.venue ? { location: { "@type": "Place", name: r.venue.name, ...(r.venue.address ? { address: r.venue.address } : {}) } } : {}), up: ["Fixtures", "/fixtures"] }; }], "code"],
   player: ["players", "full_name,avatar_url", (r) => [r.full_name, `${r.full_name}: results, breaks, ranking and competitions.`, r.avatar_url]],
   competition: ["competitions", "name", (r) => [r.name, `${r.name}: the draw, results and round dates.`]],
   draw: ["competitions", "name", (r) => [`${r.name} draw`, `${r.name}: the draw, results and round dates.`]],

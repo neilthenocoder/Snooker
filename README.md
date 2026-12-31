@@ -910,6 +910,7 @@ For example, to add a "phone" field to venues, add one line to `RESOURCES.venues
 | Change a handicap / start the yearly review | Admin → Handicaps |
 | See past seasons | League → Seasons (`/seasons`) for each season's own pages; League → Season archive (`/archive`) for the roll of honour |
 | Add or move a bye week | Admin → Fixtures → Bye weeks |
+| A team pulls out of the league (rule 10) | Admin → Teams → Edit the team → **Team has pulled out** (under the form): the table before and after, then Confirm. **Undo** is in the same place. Only a note is saved on the team (`teams.pulled_out`, by season); tables, rankings, breaks, byes, reminder emails and the shield are worked out from it (`markPulledOut` and `shieldHolder` in `public/js/core/rules.js`), and no result is changed or deleted. Cups are not affected. Database: `supabase/fixes/round136-team-pulls-out.sql` |
 | Let extra (Ext) frames count for the player's ranking | `extCountsForRanking` in `public/js/core/rules.js` |
 | Change the home page banner photo | Admin → Site settings & home page → Home page banner background |
 | Choose which news rotates in the banner | Admin → News → tick "Show in the home page banner" (newest 4 are shown; change the number in Site settings) |

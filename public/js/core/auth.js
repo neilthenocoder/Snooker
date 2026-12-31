@@ -236,6 +236,7 @@ export function refreshUser() { cached = undefined; return getUser(); }
 
 /** Mirrors can_edit_fixture() in supabase/schema.sql. */
 export function canEditFixture(user, fx) {
+  if (["void", "cancelled"].includes(fx.status)) return false;   // round 136: a team has pulled out — nobody changes these
   if (isAdmin(user)) return true;
   return isCaptain(user)
     && [fx.home_team_id, fx.away_team_id].includes(user.profile.team_id)

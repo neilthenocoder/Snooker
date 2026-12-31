@@ -135,54 +135,123 @@ function assignPositions(sorted, same) {
   });
 }
 
+// ── A team pulls out of the league (round 136, league rule 10) ───
+/**
+ * Rich's rules: every match that team played stops counting for both sides, its remaining matches are cancelled and
+ * their opponents get a bye week. Nothing is deleted or changed: the ONLY thing written down is a note on the team,
+ *   teams.pulled_out = { "<season id>": { at: "2026-12-31T19:00:00Z", shield_to: "<team id>" or null } }
+ * and everything else (tables, rankings, breaks, byes, the shield) is worked out from it each time. So "Undo" is taking
+ * the note away again. It is per season: a team that comes back another year starts afresh.
+ */
+export const pulledOut = (team, seasonId) => team?.pulled_out?.[seasonId] ?? null;
+
+/**
+ * A fixture as the website should treat it. Unchanged when both teams are still in the league; otherwise a copy with
+ *   status "void"      — it was played: the result is kept, but it doesn't count;
+ *   status "cancelled" — it was still to be played;
+ * and `out`: which team pulled out and when. `teamById` is a Map; `hasFrames` = is there anything on its scorecard.
+ */
+export function markPulledOut(fixture, teamById, hasFrames) {
+  for (const id of [fixture.home_team_id, fixture.away_team_id]) {
+    const team = teamById.get(id), note = pulledOut(team, fixture.season_id);
+    if (!note) continue;
+    const played = ["submitted", "approved"].includes(fixture.status) || (fixture.status === "in_progress" && hasFrames);
+    return { ...fixture, status: played ? "void" : "cancelled", out: { team_id: id, name: team.name, at: note.at } };
+  }
+  return fixture;
+}
+/** Does this fixture no longer count (either way)? */
+export const isOut = (fixture) => ["void", "cancelled"].includes(fixture?.status);
+
 // ── Weekly shield ────────────────────────────────────────────────
 /**
  * Who holds each league's shield. The holder at the start of the season is
  * set in Admin → Leagues. Every counted match the holder plays is a shield
  * match: if they lose, the winners take the shield.
- * Returns { holderId, since (fixture or null), history: [{ fixture, from, to }] }.
+ *
+ * `out` (round 136): the teams that have pulled out this season, [{ id, at, shield_to }]. `fixtures` must be ALL the
+ * league's matches as they were played, theirs included. For each team, in the order they pulled out:
+ *  - they don't hold the shield (never did, or have lost it): whoever holds it keeps it;
+ *  - they hold it and took it from someone: it goes back to that team, and the matches since are played through again
+ *    without the team that pulled out — so if someone has beaten that team since, it passes to them, and so on;
+ *  - they have held it since the start of the season: nobody to give it back to, so it goes to the team the officer
+ *    chose (shield_to) from that moment on. Until one is chosen, `needsChoice` is that team's id.
+ *
+ * Returns { holderId, since (fixture or null), given (when an officer gave it to them, or null), defences, needsChoice,
+ * startId, gone (Set of team ids), moves (what each team pulling out did to the shield: [{ id, how: "kept" | "returned" |
+ * "chosen", to }]), history: [{ fixture, from, to, defended }] } — an officer's choice is in the
+ * history too, as { given: when, from, to } with no fixture.
  */
-export function shieldHolder(league, fixtures, framesByFixture) {
-  let holderId = league.shield_team_id ?? null;
-  let since = null;
-  const history = [];
-  if (!holderId) return { holderId: null, since, history };
-  const played = fixtures.filter((f) => f.league_id === league.id && isCounted(f))
+export function shieldHolder(league, fixtures, framesByFixture, out = []) {
+  const startId = league.shield_team_id ?? null, gone = new Set(), moves = [];
+  const first = { holderId: startId, since: null, given: null };
+  const played = !startId ? [] : fixtures.filter((f) => f.league_id === league.id && isCounted(f))
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-  for (const fx of played) {
-    if (![fx.home_team_id, fx.away_team_id].includes(holderId)) continue;
-    const s = matchScore(framesByFixture.get(fx.id));
-    const holderIsHome = fx.home_team_id === holderId;
-    const challengerWon = holderIsHome ? s.away > s.home : s.home > s.away;
-    const to = challengerWon ? (holderIsHome ? fx.away_team_id : fx.home_team_id) : holderId;
-    history.push({ fixture: fx, from: holderId, to, defended: !challengerWon });
-    if (challengerWon) { holderId = to; since = fx; }
+  const plays = (fx, id) => fx.home_team_id === id || fx.away_team_id === id;
+  // Play the matches through from a holder: one line for each shield match, with who holds it afterwards.
+  const walk = (now, matches) => matches.flatMap((fx) => {
+    if (!now.holderId || !plays(fx, now.holderId)) return [];
+    const s = matchScore(framesByFixture.get(fx.id)), from = now.holderId, isHome = fx.home_team_id === from;
+    const lost = isHome ? s.away > s.home : s.home > s.away;
+    if (lost) now = { holderId: isHome ? fx.away_team_id : fx.home_team_id, since: fx, given: null };
+    return [{ fixture: fx, from, to: now.holderId, defended: !lost, after: now }];
+  });
+  let trail = walk(first, played);
+  const holding = () => trail.at(-1)?.after ?? first;
+  const stillIn = (fx) => !gone.has(fx.home_team_id) && !gone.has(fx.away_team_id);
+
+  for (const team of startId ? [...out].sort((a, b) => String(a.at).localeCompare(String(b.at))) : []) {
+    gone.add(team.id);
+    if (holding().holderId !== team.id) { moves.push({ id: team.id, how: "kept", to: holding().holderId }); continue; }   // the current holder keeps it
+    // Back to the last holder who is still in the league.
+    let i = trail.length - 1;
+    while (i >= 0 && gone.has(trail[i].after.holderId)) i--;
+    const back = i >= 0 ? trail[i].after : first;
+    if (!gone.has(back.holderId)) {
+      moves.push({ id: team.id, how: "returned", to: back.holderId });
+      const taken = trail[i + 1];                               // the match in which the shield was taken from them
+      trail = [...trail.slice(0, i + 1), ...walk(back, played.slice(played.indexOf(taken.fixture) + 1).filter(stillIn))];
+    } else {
+      const to = team.shield_to && !gone.has(team.shield_to) ? team.shield_to : null;
+      moves.push({ id: team.id, how: "chosen", to });
+      const chosen = { given: team.at, from: team.id, to, defended: false, after: { holderId: to, since: null, given: team.at } };
+      trail = [...trail, chosen, ...walk(chosen.after, played.filter((fx) => fx.starts_at > team.at && stillIn(fx)))];
+    }
   }
-  return { holderId, since, history };
+  const now = holding();
+  // A defence against (or by) a team that has pulled out no longer counts. A match in which the shield changed hands stays
+  // in the story, because the holder after it kept the shield.
+  const history = trail.filter((h) => !h.fixture || !h.defended || stillIn(h.fixture)).map(({ after, ...h }) => h);
+  const from = now.since?.starts_at ?? now.given ?? "";
+  const defences = history.filter((h) => h.fixture && h.defended && h.to === now.holderId && h.fixture.starts_at > from).length;
+  return { ...now, defences, needsChoice: startId && !now.holderId ? trail.at(-1).from : null, startId, gone, moves, history };
 }
 
 /**
- * How each team has done in a season's shield matches, from shieldHolder()'s history.
+ * How each team has done in a season's shield matches, from what shieldHolder() returns.
  * Returns [{ teamId, won (times they took the shield), defended, wins (won + defended),
  * lost (times they lost it), tried (challenges that failed) }], most shield wins first.
  */
-export function shieldTable(history) {
+export function shieldTable({ history, gone = new Set() }) {
   const rows = new Map();
   const row = (id) => rows.get(id) ?? rows.set(id, { teamId: id, won: 0, defended: 0, wins: 0, lost: 0, tried: 0 }).get(id);
   for (const h of history) {
+    if (!h.fixture) continue;                                   // given to them by an officer: not a win
     const challenger = [h.fixture.home_team_id, h.fixture.away_team_id].find((id) => id !== h.from);
     if (h.defended) { row(h.from).defended++; row(challenger).tried++; }
     else { row(h.to).won++; row(h.from).lost++; }
   }
   for (const r of rows.values()) r.wins = r.won + r.defended;
-  return [...rows.values()].sort((a, b) => b.wins - a.wins || b.won - a.won || a.lost - b.lost);
+  return [...rows.values()].filter((r) => !gone.has(r.teamId)).sort((a, b) => b.wins - a.wins || b.won - a.won || a.lost - b.lost);
 }
 
-/** True when this fixture is a shield match (the holder at that moment is playing). */
-export function isShieldMatch(league, fixture, fixtures, framesByFixture) {
-  const before = fixtures.filter((f) => f.starts_at < fixture.starts_at || (f.starts_at === fixture.starts_at && f.id < fixture.id));
-  const { holderId } = shieldHolder(league, before, framesByFixture);
-  return holderId ? { holderId, isShield: [fixture.home_team_id, fixture.away_team_id].includes(holderId) } : { holderId: null, isShield: false };
+/** Is this fixture a shield match (the holder at that moment is playing)? `shield` is what shieldHolder() returned. */
+export function isShieldMatch(shield, fixture) {
+  if (!shield.startId || isOut(fixture)) return { holderId: null, isShield: false };
+  const own = shield.history.find((h) => h.fixture?.id === fixture.id);
+  const before = shield.history.filter((h) => (h.fixture?.starts_at ?? h.given) < fixture.starts_at).at(-1);
+  const holderId = own ? own.from : before ? before.to : shield.startId;
+  return { holderId, isShield: !!holderId && [fixture.home_team_id, fixture.away_team_id].includes(holderId) };
 }
 
 // ── Extra (Ext) players ──────────────────────────────────────────

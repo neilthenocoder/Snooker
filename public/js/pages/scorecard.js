@@ -3,7 +3,7 @@ import { seasonContext } from "../core/context.js";
 import { loadFixture, saveScorecard, setFixtureStatus, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor, frameDraw, drawFrames, clearFrameDraw, subscribe } from "../core/api.js";
 import { drawSetup, playDraw, drawIcon } from "../core/frame-draw.js";
 import { RULES } from "../core/rules.js";
-import { extCounts, isShieldMatch, draftCounts, DRAFT_PER_SEASON } from "../core/rules.js";
+import { extCounts, draftCounts, DRAFT_PER_SEASON } from "../core/rules.js";
 import { canEditFixture, isAdmin, canLiveScore } from "../core/auth.js";
 import { uploadImage } from "../core/upload.js";
 import { scorecardEditor, breaksText } from "../core/scorecard-editor.js";
@@ -24,7 +24,7 @@ export default async function scorecard(view, { params, user }) {
   const admin = isAdmin(user);
   if (!canEditFixture(user, fx)) {
     return mount(view, html`<div class="wrap"><h1>Scorecard locked</h1>
-      <div class="notice error">You can only edit scorecards for your own team's matches, and only until they are approved.</div>
+      <div class="notice error">${fx.out ? `${fx.out.name} have pulled out of the league, so this match ${fx.status === "void" ? "no longer counts" : "is cancelled"} and its scorecard can't be changed.` : "You can only edit scorecards for your own team's matches, and only until they are approved."}</div>
       <a class="btn" href="${urls.match(fx)}">View the match</a></div>`);
   }
 
@@ -35,7 +35,7 @@ export default async function scorecard(view, { params, user }) {
 
   // Ext appearances already used this season (not counting this match).
   const extUsed = extCounts(allSeasonFrames.filter((f) => f.fixture_id !== fx.id));
-  const shield = league?.shield_team_id ? isShieldMatch(league, fx, ctx.fixtures, ctx.framesByFixture) : { isShield: false };
+  const shield = ctx.shieldMatch(league, fx);
   const holder = ctx.team.get(shield.holderId);
 
   const toEditor = (f) => ({

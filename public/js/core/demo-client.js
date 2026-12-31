@@ -33,6 +33,8 @@ function upgrade(s) {
     const rees = s.tables.competitions?.find((c) => c.name === "Rees Singles" && !c.image_url);
     if (rees) rees.image_url = "/assets/comps/rees-singles-winner.webp";
   }
+  // Round 136: the note that a team has pulled out of the league (empty: nobody has).
+  for (const t of s.tables.teams ?? []) t.pulled_out ??= {};
   if (!s.tables.support_categories) {
     s.tables.support_categories = demoSupportCategories();
     s.tables.support_tickets ??= []; s.tables.support_messages ??= [];

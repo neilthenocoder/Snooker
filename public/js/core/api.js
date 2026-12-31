@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import { db, run, callFunction } from "./db.js";
 import { DEMO_MODE } from "../config.js";
-import { withLegacyFrames } from "./rules.js";
+import { withLegacyFrames, markPulledOut, isOut } from "./rules.js";
 
 const PAGE = 1000;           // Supabase returns at most 1000 rows per request
 const CHUNK = 100;           // keep "id in (...)" lists short enough for a URL
@@ -142,6 +142,26 @@ export function warmUp(path = "/") {
   }
 }
 
+// ── round 136: a team that has pulled out of the league ──────────
+/** These fixtures with the ones of a team that has pulled out marked "void" or "cancelled" (markPulledOut in rules.js). */
+async function marked(fixtures, frames = []) {
+  const teams = new Map((await table("teams", "name").catch(() => [])).map((t) => [t.id, t]));
+  const have = new Set(frames.map((f) => f.fixture_id));
+  return fixtures.map((f) => markPulledOut(f, teams, have.has(f.id)));
+}
+/** Only the fixtures that still count or are still to be played. */
+const stillOn = async (fixtures) => (await marked(fixtures)).filter((f) => !isOut(f));
+/** Write down that a team has pulled out this season — or, with `note` null, take that away again (Undo). Nothing else is touched. */
+export async function setPulledOut(teamId, seasonId, note) {
+  const [team] = await run(db.from("teams").select("*").eq("id", teamId));
+  if (!team) throw new Error("That team is not on the website any more.");
+  const { [seasonId]: _, ...others } = team.pulled_out ?? {};
+  const [saved] = await run(db.from("teams").update({ pulled_out: note ? { ...others, [seasonId]: note } : others }).eq("id", teamId).select());
+  invalidate();
+  if (!saved) throw new Error("You don't have permission to do that.");
+  return saved;
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** One fixture with its frames and breaks. `ref` is its short code (2627-14) or its long id. */
 export async function loadFixture(ref) {
@@ -152,13 +172,13 @@ export async function loadFixture(ref) {
     run(db.from("frames").select("*").eq("fixture_id", id).order("frame_no")),
     run(db.from("breaks").select("*").eq("fixture_id", id).order("frame_no")),
   ]);
-  return { fixture, frames: withLegacyFrames([fixture], frames), breaks };
+  return { fixture: (await marked([fixture], frames))[0], frames: withLegacyFrames([fixture], frames), breaks };
 }
 
 /** All meetings between two teams, any season, with frames. */
 export async function headToHead(teamA, teamB) {
-  const fixtures = (await selectAll(() => db.from("fixtures").select("*").in("home_team_id", [teamA, teamB]).order("starts_at", { ascending: false })))
-    .filter((f) => [teamA, teamB].includes(f.away_team_id));
+  const fixtures = await stillOn((await selectAll(() => db.from("fixtures").select("*").in("home_team_id", [teamA, teamB]).order("starts_at", { ascending: false })))
+    .filter((f) => [teamA, teamB].includes(f.away_team_id)));
   const [frames, breaks] = await Promise.all([selectIn("frames", "fixture_id", fixtures.map((f) => f.id)), selectIn("breaks", "fixture_id", fixtures.map((f) => f.id))]);
   return { fixtures, frames: withLegacyFrames(fixtures, frames), breaks };
 }
@@ -275,7 +295,10 @@ export async function replaceDraw(competitionId, rows) {
 }
 
 // ── players ──────────────────────────────────────────────────────
-/** Every frame a player has played (any season), plus those fixtures and their breaks. */
+/**
+ * Every frame a player has played (any season), plus those fixtures and their breaks. Matches of a team that has pulled
+ * out are left out of all three, so they count towards nothing; their frames are in `void` (to be shown, not counted).
+ */
 export async function playerHistory(playerId) {
   const [asHome, asAway, breaks] = await Promise.all([
     selectAll(() => db.from("frames").select("*").eq("home_player_id", playerId)),
@@ -283,8 +306,10 @@ export async function playerHistory(playerId) {
     selectAll(() => db.from("breaks").select("*").eq("player_id", playerId)),
   ]);
   const frames = [...asHome, ...asAway];
-  const fixtures = await selectIn("fixtures", "id", frames.map((f) => f.fixture_id));
-  return { frames, fixtures, breaks };
+  const all = await marked(await selectIn("fixtures", "id", frames.map((f) => f.fixture_id)), frames);
+  const out = new Map(all.filter(isOut).map((f) => [f.id, f])), on = (r) => !out.has(r.fixture_id);
+  return { frames: frames.filter(on), fixtures: all.filter((f) => !out.has(f.id)), breaks: breaks.filter(on),
+    void: { frames: frames.filter((f) => !on(f)), fixtures: [...out.values()] } };
 }
 
 // ── site settings ────────────────────────────────────────────────
@@ -375,9 +400,9 @@ export async function setScorecardPhoto(fid, url) {
   invalidate();
 }
 
-/** Every frame in a season (for counting Ext appearances). */
+/** Every frame in a season that counts (for counting Ext and drafted-in appearances). */
 export async function seasonFrames(seasonId) {
-  const fixtures = await selectAll(() => db.from("fixtures").select("id").eq("season_id", seasonId));
+  const fixtures = await stillOn(await selectAll(() => db.from("fixtures").select("id, season_id, home_team_id, away_team_id, status").eq("season_id", seasonId)));
   return selectIn("frames", "fixture_id", fixtures.map((f) => f.id));
 }
 
@@ -473,7 +498,7 @@ async function nearbyMatchesNow(hours) {
     selectAll(() => db.from("competition_matches").select("*").eq("status", "in_progress")).catch(() => []),
   ]).then(([f, l, c, cl]) => [f, l, [...new Map([...c, ...cl].map((m) => [m.id, m])).values()]]);
   const byId = new Map([...fixtures, ...live].map((f) => [f.id, f]));
-  return { fixtures: [...byId.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at)), comps };
+  return { fixtures: await stillOn([...byId.values()].sort((a, b) => a.starts_at.localeCompare(b.starts_at))), comps };
 }
 
 /**
@@ -502,7 +527,7 @@ export async function upcomingMatches(limit = 12, hours = 48) {
     selectAll(() => db.from("fixtures").select(FX).eq("status", "postponed").gte("starts_at", back).lte("starts_at", ahead).order("starts_at").limit(20)).catch(() => []),
     selectAll(() => db.from("competition_matches").select("*").eq("status", "postponed").gte("starts_at", back).lte("starts_at", ahead).order("starts_at").limit(20)).catch(() => []),
   ]).then(([f, l, r, rr, c, cl, cr, pf, pc]) => [f, l, [...new Map([...r, ...rr, ...pf].map((x) => [x.id, x])).values()], [...new Map([...cr, ...cl, ...c, ...pc].map((m) => [m.id, m])).values()]]);
-  const all = [...new Map([...live, ...fixtures, ...recent].map((f) => [f.id, f])).values()];
+  const all = await stillOn([...new Map([...live, ...fixtures, ...recent].map((f) => [f.id, f])).values()]);
   // Round 130 (speed): on the live site the frames came inside the fixtures (FX below), so there is no second wait.
   const frames = all.every((f) => Array.isArray(f.frames)) ? splitEmbedded(all).frames : await selectIn("frames", "fixture_id", all.map((f) => f.id));
   for (const f of all) delete f.frames;

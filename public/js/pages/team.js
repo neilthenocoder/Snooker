@@ -1,5 +1,5 @@
 import { pastWinners, honoursOf, honoursPanel } from "../core/past-winners.js";
-import { html, mount, fmtDate } from "../core/dom.js";
+import { html, mount, fmtDate, fmtLongDate } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
 import { breadcrumb, fixturesTable, urls, seasonPicker, seasonShort, badge, avatar, dataTable, playerLink, breakTag, topPoints, leagueTablePanel, rankMoves } from "../core/components.js";
 import { articles, settings } from "../core/api.js";
@@ -46,6 +46,8 @@ export default async function team(view, { params, query, user }) {
     byForm ? { label: "Best form", p: byForm.p, value: byForm.f.form.toFixed(1), unit: "out of 10" } : null,
     breaks[0] ? { label: "Highest break", p: breaks[0].player, value: breaks[0].value, unit: "break" } : null,
   ].filter((x) => x?.p);
+  // Round 136: has this team pulled out of the league this season?
+  const out = ctx.outOf(league?.id).find((x) => x.id === team.id);
   const captain = players.find((p) => /captain/i.test(p.position ?? "") && !/vice/i.test(p.position ?? ""));
 
   mount(view, html`<div class="wrap stack pp-page">
@@ -60,6 +62,8 @@ export default async function team(view, { params, query, user }) {
     <div class="pp-tabsrow">${profileTabs([["Stats", "#stats"], ["Next match", "#next"], performers.length ? ["Top performers", "#performers"] : null, league ? ["Table", "#table"] : null, ["Form", "#team-form"],
       news.length ? ["News", "#news"] : null, ["Fixtures", "#fixtures"], ["Team", "#team"], league ? ["Rankings", "#rankings"] : null, ["Breaks", "#breaks"]])}${seasonPicker(ctx)}</div>
 
+    ${out ? html`<div class="notice"><b>${team.name} pulled out of the league on ${fmtLongDate(out.at)}.</b> Their league matches this season don't count for either side. The results are kept below.</div>` : ""}
+
     <section class="pp-sec" id="stats"><div class="pp-sec__head"><h2>Team stats</h2></div>
       ${statTiles([["League position", started ? ord(row.pos) : "–"], ["Played", row?.p ?? 0], ["Won", row?.w ?? 0], ["Lost", row?.l ?? 0], ["Frames", row ? `${row.f}–${row.a}` : "–"], ["Points", row?.pts ?? 0]])}
       <div class="pp-minis">
@@ -70,7 +74,7 @@ export default async function team(view, { params, query, user }) {
       </div>
     </section>
 
-    ${profileSection("next", "Next match", ctx.season?.is_current === false ? "" : nextMatch(ctx, team.id))}
+    ${profileSection("next", "Next match", ctx.season?.is_current === false || out ? "" : nextMatch(ctx, team.id))}
 
     ${profileSection("performers", "Top performers", performers.length ? html`<div class="pp-perf">${performers.map((x) => html`<a class="pp-card pp-perf__card" href="${urls.player(x.p)}">
       <span class="pp-perf__label">${x.label}</span>${avatar(x.p, "avatar pp-perf__face")}<b class="pp-perf__name">${x.p.full_name}</b>
@@ -85,7 +89,7 @@ export default async function team(view, { params, query, user }) {
     ${profileSection("news", "Team news", newsRail(news))}
 
     <section class="pp-sec" id="fixtures"><div class="pp-sec__head"><h2>Fixtures &amp; results</h2></div>
-      <div class="pp-card pp-tablecard">${fixturesTable(ctx, ctx.fixturesFor(team.id), { byes: ctx.byesFor(team.id), forTeam: team.id })}</div></section>
+      <div class="pp-card pp-tablecard">${fixturesTable(ctx, [...ctx.fixturesFor(team.id), ...ctx.outFixturesFor(team.id)], { byes: ctx.byesFor(team.id), forTeam: team.id })}</div></section>
 
     <section class="pp-sec" id="team"><div class="pp-sec__head"><h2>Team</h2></div>
       ${players.length ? matesGrid(players, { note: (p) => { const f = form?.player(p.id); return f?.n ? html`Form ${formBadge(f)}` : ""; } }) : html`<div class="pp-card pp-empty">No players listed yet.</div>`}</section>
