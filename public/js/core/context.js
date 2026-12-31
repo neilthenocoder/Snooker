@@ -1,7 +1,7 @@
 // Turns raw season data into lookups and calculated tables (via rules.js).
 import { loadSeason, currentSeason, settings, loadCompetitions, currentCompetitions } from "./api.js";
 import { buildBracket, winnerSide, compScoreText, roundName, entryPlayers } from "./bracket.js";
-import { leagueTable, playerRankings, matchScore, isCounted, isProvisional, isNotUpdated, markPulledOut, pulledOut, isOut, shieldHolder, isShieldMatch } from "./rules.js";
+import { leagueTable, playerRankings, matchScore, isCounted, isProvisional, isNotUpdated, markPulledOut, pulledOut, isOut, shieldHolder, isShieldMatch, splitsHeadToHead } from "./rules.js";
 import { ukDay } from "./dom.js";
 
 /** The Monday (YYYY-MM-DD, UK) of the week an ISO date and time falls in. */
@@ -52,6 +52,7 @@ export async function seasonContext(seasonId, { suppose = [] } = {}) {
     }
     raw = { ...raw, fixtures, breaks: raw.breaks.filter((b) => !outIds.has(b.fixture_id)), byes: byes.sort((a, b) => a.bye_on.localeCompare(b.bye_on)) };
   }
+  const headToHead = splitsHeadToHead(raw.season);
   const memo = new Map();
   const once = (key, fn) => (memo.has(key) ? memo.get(key) : memo.set(key, fn()).get(key));
 
@@ -94,7 +95,7 @@ export async function seasonContext(seasonId, { suppose = [] } = {}) {
     // The teams in the table: a team that has pulled out leaves it.
     tableTeams: (leagueId) => ctx.teamsIn(leagueId).filter((t) => !isGone.has(t.id)),
     standings: (leagueId) => once(`st:${leagueId}`, () =>
-      leagueTable(ctx.tableTeams(leagueId), ctx.fixturesIn(leagueId), framesByFixture)),
+      leagueTable(ctx.tableTeams(leagueId), ctx.fixturesIn(leagueId), framesByFixture, { headToHead })),
     // The table as it stood before the latest week that has a result: what the "moved since last week"
     // arrows are measured against. A week runs Monday to Sunday (UK). Null in the first week of results.
     fixturesBeforeLastWeek: (leagueId) => once(`fb:${leagueId}`, () => {
@@ -106,7 +107,7 @@ export async function seasonContext(seasonId, { suppose = [] } = {}) {
     }),
     previousStandings: (leagueId) => once(`pv:${leagueId}`, () => {
       const before = ctx.fixturesBeforeLastWeek(leagueId);
-      return before ? leagueTable(ctx.tableTeams(leagueId), before, framesByFixture) : null;
+      return before ? leagueTable(ctx.tableTeams(leagueId), before, framesByFixture, { headToHead }) : null;
     }),
     // Round 131: the player rankings as they stood then, for the same arrows.
     previousRankings: (leagueId) => once(`pr:${leagueId}`, () => {

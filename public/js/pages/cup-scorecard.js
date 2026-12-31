@@ -6,7 +6,7 @@ import { buildBracket, roundName, walkoverSide } from "../core/bracket.js";
 import { canEditCompMatch, canManage } from "../core/auth.js";
 import { scorecardEditor, breaksText } from "../core/scorecard-editor.js";
 import { breadcrumb, cupMatchInfo, urls, isActivePlayer } from "../core/components.js";
-import { handicapMode } from "../core/rules.js";
+import { handicapMode, awayStart } from "../core/rules.js";
 import { setTitle, navigate } from "../core/router.js";
 import { mustLogin } from "./scorecard.js";
 import notFound from "./not-found.js";
@@ -128,7 +128,7 @@ export default async function cupScorecard(view, { params, user }) {
     // Doubles (round 72): the pairs' handicaps are added up and the higher pair starts on the difference. A running total decides a match level on frames.
     handicapMode: handicapMode(c), runningTotal: !!c.handicap,
     // Round 73 (Rich): Bill Toms / Willie Thomas — the away player gets extra points on top (Admin → Competitions → Edit).
-    extraStart: c.handicap && c.away_start ? (match.home_switched ? { a: c.away_start, b: 0 } : { a: 0, b: c.away_start }) : null,
+    extraStart: awayStart(c, match) ? (match.home_switched ? { a: awayStart(c, match), b: 0 } : { a: 0, b: awayStart(c, match) }) : null,
     // Round 73 (Rich): a photo of the paper scorecard, as for league matches (optional here).
     photo: { required: false, url: () => match.scorecard_url, pick: () => pickPhoto() },
     playerName: (id) => players.find((p) => p.id === id)?.full_name ?? "A player",

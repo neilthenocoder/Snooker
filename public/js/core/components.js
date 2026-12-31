@@ -2,7 +2,7 @@
 // is drawn by one of these functions — change it here, it changes everywhere.
 import { html, fmtDate, fmtTime, fmtDay, ukDay, notUKTime, zoneName, fmtAgo, fmtLongDate } from "./dom.js";
 import { urls } from "./urls.js";
-import { isProvisional, PROVISIONAL_NOTE, frameWinner, NOT_UPDATED, isLiveSoon, isOut } from "./rules.js";
+import { isProvisional, PROVISIONAL_NOTE, frameWinner, NOT_UPDATED, isLiveSoon, isOut, isCounted, playOffs } from "./rules.js";
 import { formBadge as formBadgeFn, formChips as formChipsFn } from "./form.js";
 /** The picture for a player with no photo (round 77): one of Rich's generic cartoon players.
  * Round 78 (Neil: "look at the player's name first"): the first name decides a man or a woman, then the player's id
@@ -192,9 +192,15 @@ export function dataTable(columns, rows, { highlight = () => false, rowClass = (
 export const breakTag = (v, provisional = false) => (v ? html`<span class="tally brk ${provisional ? "prov" : ""}" title="${provisional ? "Not official until the result is approved" : ""}">${v}${provisional ? "*" : ""}</span>` : "–");
 /** Round 136, under a league table: who has pulled out of the league, and when. */
 export const pulledOutNote = (ctx, league) => (ctx.outOf?.(league.id) ?? []).map(({ team, at }) => html`<p class="table-note out-note"><a href="${urls.team(team)}">${team.name}</a> pulled out of the league on ${fmtLongDate(at)}. Their matches don't count.</p>`);
+/** Round 138 (the 2026 AGM), under a finished league table: teams that can only be split by a play-off. */
+export function playOffNote(ctx, league, up, down) {
+  const fx = ctx.fixturesIn(league.id);
+  if (!fx.length || !fx.every(isCounted) || fx.some((f) => f.status === "in_progress")) return "";
+  return playOffs(ctx.standings(league.id), up, down).map(({ teams, what }) => html`<p class="table-note out-note"><b>Play-off needed for ${what}:</b> ${teams.map((r) => r.name).join(teams.length > 2 ? ", " : " and ")} are level on points, wins and the results between them.</p>`);
+}
 /** What the shield's holders are: "Won 6 Oct 2026 · 2 defences". `shield` is ctx.shield(league). */
-export const shieldSince = ({ holderId, since, given, defences }) => (!holderId ? "The league is choosing who holds it next"
-  : `${since ? `Won ${fmtDate(since.starts_at)}` : given ? `Given to them on ${fmtDate(given)}` : "Holders since the start of the season"}${defences ? ` · ${defences} defence${defences > 1 ? "s" : ""}` : ""}`);
+export const shieldSince = ({ holderId, since, given, passed, defences }) => (!holderId ? "The league is choosing who holds it next"
+  : `${since ? `Won ${fmtDate(since.starts_at)}` : passed ? `Passed to them on ${fmtDate(given)}, when a match was called off` : given ? `Given to them on ${fmtDate(given)}` : "Holders since the start of the season"}${defences ? ` · ${defences} defence${defences > 1 ? "s" : ""}` : ""}`);
 /** Under a table, rankings or breaks that include scores not approved yet (Rich, round 23). */
 export const provisionalNote = (ctx, league) => (ctx.provisionalIn?.(league.id) ? html`<p class="table-note prov-note">* ${PROVISIONAL_NOTE}</p>` : "");
 /** "Chris Rowe 34, Pete Tregear 41" with each break highlighted. `list` = [{ name, value, extra }] */
@@ -313,7 +319,7 @@ export function leagueMarks(ctx, league, { highlightTeamId, shown } = {}) {
     team: (r) => html`<span class="lt-team">${teamLink(r.team, strong(r))}${chip(r)}</span>`,
     // The highest points total in green; the points of the teams in the relegation places in red.
     pts: (r) => (topPts > 0 && r.pts === topPts ? html`<span class="lt-pts">${r.pts}</span>` : downs.has(r) ? html`<span class="lt-pts down">${r.pts}</span>` : r.pts),
-    key: html`${pulledOutNote(ctx, league)}${keys.length ? html`<p class="lt-key">${keys}</p>` : ""}`,
+    key: html`${pulledOutNote(ctx, league)}${started && current ? playOffNote(ctx, league, nUp, nDown) : ""}${keys.length ? html`<p class="lt-key">${keys}</p>` : ""}`,
   };
 }
 

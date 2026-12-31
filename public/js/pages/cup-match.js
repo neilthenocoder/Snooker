@@ -5,7 +5,7 @@ import { loadCompMatch, loadCompetitions, subscribe, table } from "../core/api.j
 import { buildBracket, roundName, winnerSide, walkoverSide, placeLabel } from "../core/bracket.js";
 import { canEditCompMatch } from "../core/auth.js";
 import { breadcrumb, panel, dataTable, cupMatchInfo, urls, badge, handicapText, breakList } from "../core/components.js";
-import { handicapStarts, handicapMode, pairsEquation } from "../core/rules.js";
+import { handicapStarts, handicapMode, pairsEquation, awayStart } from "../core/rules.js";
 import { setTitle, adminEdit, sideContext } from "../core/router.js";
 import notFound from "./not-found.js";
 import { matchChat } from "../core/comments.js";
@@ -31,7 +31,7 @@ export default async function cupMatch(view, { params, user }) {
     // Singles and team matches: the higher handicap starts on the difference. Doubles (round 72): the pairs' totals, and the higher pair starts on the difference.
     const mode = handicapMode(c);
     // Round 73 (Rich): the away player's extra points in some competitions (Bill Toms, Willie Thomas: 5).
-    const awaySide = match.home_switched ? "a" : "b", awayExtra = c?.handicap ? Number(c.away_start) || 0 : 0;
+    const awaySide = match.home_switched ? "a" : "b", awayExtra = awayStart(c, match);
     const startText = (f) => {
       const s = handicapStarts(sideIds(f, "a").map(hc), sideIds(f, "b").map(hc), mode);
       if (awayExtra) { s[awaySide] += awayExtra; return `${nameA} ${s.a} · ${nameB} ${s.b} (incl. +${awayExtra} away)`; }

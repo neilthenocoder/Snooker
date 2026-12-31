@@ -1,8 +1,9 @@
 import { html, mount, $, toast, fmtTime, confirmBox } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
-import { loadFixture, saveScorecard, setFixtureStatus, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor, frameDraw, drawFrames, clearFrameDraw, subscribe } from "../core/api.js";
+import { askCallOff } from "../core/call-off.js";
+import { loadFixture, saveScorecard, setFixtureStatus, callOffFixture, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor, frameDraw, drawFrames, clearFrameDraw, subscribe } from "../core/api.js";
 import { drawSetup, playDraw, drawIcon } from "../core/frame-draw.js";
-import { RULES } from "../core/rules.js";
+import { RULES, FOUR_PLAYER_NIGHTS, fourPlayerNights } from "../core/rules.js";
 import { extCounts, draftCounts, DRAFT_PER_SEASON } from "../core/rules.js";
 import { canEditFixture, isAdmin, canLiveScore } from "../core/auth.js";
 import { uploadImage } from "../core/upload.js";
@@ -35,6 +36,8 @@ export default async function scorecard(view, { params, user }) {
 
   // Ext appearances already used this season (not counting this match).
   const extUsed = extCounts(allSeasonFrames.filter((f) => f.fixture_id !== fx.id));
+  // Nights each team has already played with four players (not counting this match).
+  const four = fourPlayerNights(allSeasonFrames.filter((f) => f.fixture_id !== fx.id), ctx.fixture), fourUsed = (teamId) => four.get(teamId)?.size ?? 0;
   const shield = ctx.shieldMatch(league, fx);
   const holder = ctx.team.get(shield.holderId);
 
@@ -72,6 +75,10 @@ export default async function scorecard(view, { params, user }) {
   };
   const draftCheck = (frames) => {
     const errors = [];
+    // Round 138 (the 2026 AGM): a team may play with four players five times a season.
+    for (const [sd, teamId] of [["a", fx.home_team_id], ["b", fx.away_team_id]])
+      if (fourUsed(teamId) >= FOUR_PLAYER_NIGHTS && frames.some((f) => f[sd].some((x) => x.ext)))
+        errors.push(`${ctx.team.get(teamId)?.name} have already played with four players ${fourUsed(teamId)} times this season — only ${FOUR_PLAYER_NIGHTS} allowed.`);
     for (const [sd, teamId] of [["a", fx.home_team_id], ["b", fx.away_team_id]]) {
       const ids = new Set(frames.flatMap((f) => f[sd].map((x) => x.player_id)).filter(Boolean));
       for (const id of ids) {
@@ -114,7 +121,7 @@ export default async function scorecard(view, { params, user }) {
   const editor = scorecardEditor({
     el: $("[data-editor]", view),
     subtitle: league?.name ?? "League match", when: fx.starts_at, venue: ctx.venue.get(fx.venue_id)?.name,
-    sides, allowExt: true, extUsed, check: draftCheck,
+    sides, allowExt: true, extUsed, check: draftCheck, fourLimit: FOUR_PLAYER_NIGHTS,
     playerName: (id) => ctx.player.get(id)?.full_name ?? "A player",
     person: (id) => { const p = ctx.player.get(id); return { name: p?.full_name ?? "A player", avatar_url: p?.avatar_url, club: ctx.team.get(p?.team_id)?.name }; },
     photo: { required: true, url: () => fx.scorecard_url, pick: () => pickPhoto() },
@@ -152,22 +159,28 @@ export default async function scorecard(view, { params, user }) {
       ...(admin ? [
         { key: "approve", label: "Save & approve", cls: "blue", final: true, done: "Approved",
           confirmTitle: "Approve this result?", confirm: `${CHECK}\n\nCaptains won't be able to edit it afterwards.` },
-        { key: "postponed", label: "Mark postponed", cls: "ghost", skipChecks: true, done: "Marked as postponed",
-          confirmTitle: "Postpone this match?", confirm: "It will show as “P - P” and wait under Results to approve until you give it a new date." },
+        { key: "postponed", label: "Mark postponed", cls: "ghost", skipChecks: true, done: "Marked as postponed" },
       ] : []),
       { key: "view", label: "View public page", cls: "ghost", skipChecks: true, quiet: true },
     ],
     async onSave(frames, breaks, action) {
       if (action === "view") return navigate(urls.match(fx));
+      if (action === "postponed") {
+        const by = await askCallOff(ctx, fx);
+        if (by === undefined) return false;
+        await saveScorecard(fx.id, frames.map(fromEditor), breaks);
+        await callOffFixture(fx.id, by);
+        return navigate(location.pathname, { replace: true });
+      }
       await saveScorecard(fx.id, frames.map(fromEditor), breaks);
-      const target = { progress: fx.status === "scheduled" ? "in_progress" : fx.status, submit: "submitted", approve: "approved", postponed: "postponed" }[action];
+      const target = { progress: fx.status === "scheduled" ? "in_progress" : fx.status, submit: "submitted", approve: "approved" }[action];
       if (target && target !== fx.status) {
         await setFixtureStatus(fx.id, target); fx.status = target; mount($("[data-status]", view), statusBadge(target));
         // The results secretary gets an email as soon as a card is submitted (Admin → Result emails).
         if (target === "submitted") sendResultEmail(fx.id);
       }
       if (action === "submit" && !admin) navigate(back);
-      if (["approve", "postponed"].includes(action)) navigate(location.pathname, { replace: true });
+      if (action === "approve") navigate(location.pathname, { replace: true });
     },
   });
 
@@ -186,7 +199,7 @@ export default async function scorecard(view, { params, user }) {
     for (const [side, teamId] of [["a", fx.home_team_id], ["b", fx.away_team_id]]) preset[side] = sheets.find((l) => l.team_id === teamId)?.picks ?? [];
     drawSetup($("[data-draw-setup]", view), {
       count: RULES.framesPerMatch, preset,
-      sides: { a: { ...drawSides.a, ...pickable(fx.home_team_id, "home") }, b: { ...drawSides.b, ...pickable(fx.away_team_id, "away") } },
+      sides: { a: { ...drawSides.a, four: fourUsed(fx.home_team_id), ...pickable(fx.home_team_id, "home") }, b: { ...drawSides.b, four: fourUsed(fx.away_team_id), ...pickable(fx.away_team_id, "away") } },
       async onDraw(a, b) { drawing = true; try { const d = await drawFrames(fx.id, a, b); await showDraw(d); reload(); } finally { drawing = false; } },
     });
   }

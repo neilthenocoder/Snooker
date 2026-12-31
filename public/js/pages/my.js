@@ -6,14 +6,15 @@
 import { html, mount, $, readForm, toast, fmtDate, fmtTime, confirmBox } from "../core/dom.js";
 import { loadForm, formPanel } from "../core/form.js";
 import { seasonContext } from "../core/context.js";
-import { settings, loadCompetitions, updateMyPlayer, addPlayerToTeam, seasonFrames, setFixtureStatus, setMyPrefs, table, teamLineups, setLineup, claimPlayer } from "../core/api.js";
+import { askCallOff } from "../core/call-off.js";
+import { settings, loadCompetitions, updateMyPlayer, addPlayerToTeam, seasonFrames, callOffFixture, setMyPrefs, table, teamLineups, setLineup, claimPlayer } from "../core/api.js";
 import { upcomingFor, pickedCount, dayText, untilText, fixtureLine } from "../core/squad.js";
 import { deadlineWarnings, deadlineList } from "../core/comp-deadlines.js";
 import { SECTIONS, prefsToSave, sectionOrder, MAIN } from "../core/my-snooker.js";
 import { listField, wireListFields } from "../core/list-field.js";
 import { canWriteNews, isStaff, isCaptain, isMember, isPlainPlayer, mySnookerOn, myPrefs, refreshUser, canEditFixture, canPostpone, canEditCompMatch, canAddMatchPhotos, changePassword, roleText, isMaster } from "../core/auth.js";
 import { buildBracket, isEntry, roundName, compScoreText, entryPlayers } from "../core/bracket.js";
-import { extCounts, EXT_PER_SEASON, POSTPONE_WEEKS, rearrangeBy, RULES } from "../core/rules.js";
+import { extCounts, EXT_PER_SEASON, FOUR_PLAYER_NIGHTS, fourPlayerNights, POSTPONE_DAYS, rearrangeBy, RULES } from "../core/rules.js";
 import { CUEVIEW } from "../core/cueview.js";
 import { uploadImage } from "../core/upload.js";
 import { breadcrumb, panel, dataTable, fixturesTable, urls, statusBadge, playerLink, avatar, blankAvatar, badge, handicapTag, handicapText } from "../core/components.js";
@@ -61,11 +62,9 @@ export default async function my(view, { params, user, query }) {
     const btn = e.target.closest("[data-postpone]");
     if (!btn) return;
     const fx = ctx.fixture.get(btn.dataset.postpone);
-    const opp = ctx.team.get(fx.home_team_id === team?.id ? fx.away_team_id : fx.home_team_id);
-    const ok = await confirmBox(`${fmtDate(fx.starts_at)} v ${opp?.name}.\n\nOnly do this once both captains have agreed. The match must be re-arranged within ${POSTPONE_WEEKS} weeks — tell the league secretary the new date and they will put it back on the fixture list.`,
-      { title: "Postpone this match?", ok: "Postpone match" });
-    if (!ok) return;
-    try { await setFixtureStatus(fx.id, "postponed"); toast("Match postponed"); navigate(location.pathname, { replace: true }); }
+    const by = await askCallOff(ctx, fx, { mine: team?.id });
+    if (by === undefined) return;
+    try { await callOffFixture(fx.id, by); toast("Match postponed"); navigate(location.pathname, { replace: true }); }
     catch (err) { toast(err.message, "error"); }
   });
   const sections = { news: (el) => newsWizardPage(el), snooker: snookerTab, team: teamTab, squad: squadTab, fixtures: fixturesTab, profile: profileTab, details: detailsTab, competitions: competitionsTab };
@@ -80,10 +79,13 @@ function postponedNotices(ctx, team) {
     return html`<div class="postponed-note ${late ? "late" : ""}">
       <strong>Postponed: ${f.home_team_id === team.id ? "home" : "away"} v ${opp?.name}</strong>
       <span>Was due ${fmtDate(f.starts_at)}${f.postponed_at ? ` · postponed on ${fmtDate(f.postponed_at)}` : ""}.</span>
-      <span>${late ? html`<b>The ${POSTPONE_WEEKS} weeks are up (${fmtDate(by)}).</b> Please agree a date with the other captain now` : html`It must be re-arranged within ${POSTPONE_WEEKS} weeks — <b>by ${fmtDate(by)}</b>. Agree a new date with the other captain`}
+      <span>${late ? html`<b>The ${POSTPONE_DAYS} days are up (${fmtDate(by)}).</b> Please agree a date with the other captain now` : html`It must be played within ${POSTPONE_DAYS} days — <b>by ${fmtDate(by)}</b>. Agree a new date with the other captain`}
         and tell the league secretary, who will put it back on the fixture list.</span></div>`;
   });
 }
+
+/** Round 138 (the 2026 AGM): how many of its nights with four players a team has used. */
+const fourNights = (ctx, team, frames) => html`<p class="table-note">Nights played with four players: <b>${fourPlayerNights(frames, ctx.fixture).get(team.id)?.size ?? 0} of ${FOUR_PLAYER_NIGHTS}</b> this season.</p>`;
 
 const noTeam = html`<div class="notice error">Your login isn't linked to a team yet. Please contact the league secretary.</div>`;
 
@@ -229,7 +231,7 @@ async function teamTab(el, { ctx, user, team }) {
   const fixtures = ctx.fixturesFor(team.id);
   const next = fixtures.find((f) => ["scheduled", "in_progress"].includes(f.status));
   const row = ctx.standings(team.league_id).find((r) => r.team.id === team.id);
-  const ext = extCounts(await seasonFrames(ctx.season?.id));
+  const allFrames = await seasonFrames(ctx.season?.id), ext = extCounts(allFrames);
   const opp = next && ctx.team.get(next.home_team_id === team.id ? next.away_team_id : next.home_team_id);
 
   mount(el, html`
@@ -256,6 +258,7 @@ async function teamTab(el, { ctx, user, team }) {
       { label: "Handicap", cell: (p) => (p.handicap > 0 ? `+${p.handicap}` : p.handicap ?? 0), cls: "num" },
       { label: "Ext games used", cell: (p) => `${ext.get(p.id) ?? 0} of ${EXT_PER_SEASON}`, cls: "num" },
     ], ctx.playersOf(team.id), { empty: "No players yet." }))}
+    ${fourNights(ctx, team, allFrames)}
     ${isCaptain(user) ? html`<div class="btn-row"><a class="btn secondary" href="/my/squad">Manage team: pick the players, add a new player</a>
       <a class="btn ghost" href="${urls.team(team)}">Public team page</a></div>` : ""}`);
 }
@@ -272,7 +275,7 @@ async function squadTab(el, { ctx, user, team, query }) {
   const sheets = await teamLineups(team.id);
   const sheet = fx ? sheets.find((l) => l.fixture_id === fx.id) : null;
   const squad = ctx.playersOf(team.id);
-  const ext = extCounts(await seasonFrames(ctx.season?.id));
+  const allFrames = await seasonFrames(ctx.season?.id), ext = extCounts(allFrames);
   const N = RULES.framesPerMatch;
   const picks = Array.from({ length: Math.max(N, sheet?.picks?.length ?? 0) }, (_, i) => ({ player_id: sheet?.picks?.[i]?.player_id ?? null, ext: !!sheet?.picks?.[i]?.ext }))
     .map((x) => (x.player_id && !squad.some((p) => p.id === x.player_id) ? { player_id: null, ext: false } : x));   // someone who has since left the squad
@@ -308,6 +311,7 @@ async function squadTab(el, { ctx, user, team, query }) {
       { label: "Handicap", cell: (p) => (p.needs_review ? html`<span class="muted" title="The league sets the handicap when it accepts the player">–</span>` : handicapTag(p.handicap)), cls: "num" },
       { label: "Ext games used", cell: (p) => `${ext.get(p.id) ?? 0} of ${EXT_PER_SEASON}`, cls: "num hide-sm" },
     ], squad, { empty: "No players yet." })}
+      ${fourNights(ctx, team, allFrames)}
       <p class="squad-key">Handicaps: <span><b class="hc-val plus">+</b> plus</span><span><b class="hc-val zero">0</b> scratch</span><span><b class="hc-val minus">−</b> minus</span></p>
       <form class="squad-add" data-add autocomplete="off">
         <label for="squad-add-name"><b>Add a player</b> <small>Someone new to the team. Type their full name. The league is told and has the final say; you can pick them straight away.</small></label>

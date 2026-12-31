@@ -163,7 +163,7 @@ export function scorecardEditor(opts) {
     ${opts.ballByBall ? html`<p><b>Ball by ball:</b> pick the players, then press a ball each time one is potted, “End of break” on a miss, and “End the frame” when it's over. Everyone watching the website sees the score move, and the frame's score and breaks of ${RULES.breakMinimum} or more are put on the card for you. You can mix it with the other two views: score one frame ball by ball and type the next.</p>` : ""}
     <p>${view === "classic" ? html`Type each break in the small box next to the player, e.g. <b>34, 41</b>.` : "A player can have more than one break in a frame — add each one."}
       Break points: ${RULES.breakMinimum}–39 = 3, 40–49 = 4 … 140+ = ${RULES.maxBreakPoints}. The highest possible break is ${MAX_BREAK}.</p>
-    ${allowExt ? html`<p>A player picked as “(Ext)” is playing a second frame as the team's extra player — allowed ${EXT_PER_SEASON} time${EXT_PER_SEASON > 1 ? "s" : ""} a season. Otherwise each player can only be picked once.</p>` : ""}
+    ${allowExt ? html`<p>A player picked as “(Ext)” is playing a second frame as the team's extra player — allowed ${EXT_PER_SEASON} time${EXT_PER_SEASON > 1 ? "s" : ""} a season${opts.fourLimit ? `, and a team can do it ${opts.fourLimit} times a season. The extra player goes last on the card` : ""}. Otherwise each player can only be picked once.</p>` : ""}
     ${hcap ? html`<p>${pairStart
       ? "Handicap doubles: each pair's two handicaps are added together, then the pair with the higher total starts every frame on the difference between the two totals; the other pair starts on 0. e.g. +30 and +28 = +58 against -14 and -5 = -19: +58 − (−19) = 77, so the first pair starts on 77. Enter the scores as they finish on the scoreboard, start included."
       : eachStart
@@ -536,7 +536,7 @@ export function scorecardEditor(opts) {
       kept = kept.map((f, idx) => ({ ...f, frame_no: idx + 1 }));
       const breaks = kept.flatMap((f) => ["a", "b"].flatMap((sd) => f[sd].flatMap((s) =>
         (parseBreaks(s.breaks) ?? []).map((value) => ({ frame_no: f.frame_no, player_id: s.player_id, value })))));
-      await opts.onSave(kept, breaks, action.key);
+      if ((await opts.onSave(kept, breaks, action.key)) === false) return false;   // the page asked something and they changed their mind
       if (!action.quiet) {
         dirty = false;
         const pts = breaks.filter((b) => breakPoints(b.value)).length;

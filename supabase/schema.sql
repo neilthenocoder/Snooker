@@ -3194,7 +3194,7 @@ create policy "public read" on frame_draws for select using (true);
 
 create or replace function public.draw_frames(fid uuid, p_home jsonb, p_away jsonb) returns frame_draws
 language plpgsql security definer set search_path = public as $$
-declare f fixtures; d frame_draws; h jsonb; a jsonb; n int; i int; side jsonb;
+declare f fixtures; d frame_draws; h jsonb; a jsonb; n int; i int; side jsonb; t uuid;
 begin
   select * into f from fixtures where id = fid for update;
   if not found then raise exception 'That match is not on the website'; end if;
@@ -3219,14 +3219,24 @@ begin
       raise exception 'A player can only be in the draw twice as the extra (Ext) player';
     end if;
   end loop;
+  -- Round 138 (the 2026 AGM): a team may play with four players (someone in the draw twice) five times a season.
+  foreach t in array array[f.home_team_id, f.away_team_id] loop
+    side := case when t = f.home_team_id then p_home else p_away end;
+    if (select count(distinct x->>'player_id') from jsonb_array_elements(side) x) < n and (
+      select count(distinct o.id) from fixtures o join frames r on r.fixture_id = o.id
+      where o.season_id = f.season_id and o.id <> fid and o.status in ('in_progress', 'submitted', 'approved')
+        and ((o.home_team_id = t and r.home_ext) or (o.away_team_id = t and r.away_ext))) >= 5 then
+      raise exception '% have already played with four players 5 times this season', (select name from teams where id = t);
+    end if;
+  end loop;
   -- The shuffle: each team's names in a random order. Frame 1 is the first of each, and so on. Someone in the draw
-  -- twice plays their first frame as themselves and their second as the extra (Ext) player, whichever way they fell.
-  select jsonb_agg(jsonb_build_object('player_id', pid, 'ext', rn > 1) order by ord) into h from (
+  -- twice plays their first frame as themselves; their second, as the extra (Ext) player, is always the last on the card.
+  select jsonb_agg(jsonb_build_object('player_id', pid, 'ext', rn > 1) order by rn > 1, ord) into h from (
     select pid, ord, row_number() over (partition by pid order by ord) as rn from (
-      select x->>'player_id' as pid, row_number() over (order by random()) as ord from jsonb_array_elements(p_home) x) s) t;
-  select jsonb_agg(jsonb_build_object('player_id', pid, 'ext', rn > 1) order by ord) into a from (
+      select x->>'player_id' as pid, row_number() over (order by random()) as ord from jsonb_array_elements(p_home) x) s) t1;
+  select jsonb_agg(jsonb_build_object('player_id', pid, 'ext', rn > 1) order by rn > 1, ord) into a from (
     select pid, ord, row_number() over (partition by pid order by ord) as rn from (
-      select x->>'player_id' as pid, row_number() over (order by random()) as ord from jsonb_array_elements(p_away) x) s) t;
+      select x->>'player_id' as pid, row_number() over (order by random()) as ord from jsonb_array_elements(p_away) x) s) t1;
   insert into frame_draws (fixture_id, home, away, drawn_by)
   values (fid, h, a, (select coalesce(nullif(full_name, ''), email) from profiles where id = auth.uid()))
   returning * into d;
@@ -3288,6 +3298,39 @@ do $$ begin
   end if;
 end $$;
 
-create or replace function public.schema_version() returns int language sql immutable as $$ select 48 $$;
+-- ── Round 138 (the rule sheet and the 2026 AGM) ─────────────────────────────────
+-- Who called a league match off, and when: [{ "by": "<team id>", "at": "<when>" }]. Kept after the match gets its new date,
+-- because the runabout shield passes on at that moment if the holders called it off (league rule 13; shieldHolder() in rules.js).
+alter table fixtures add column if not exists called_off jsonb not null default '[]'::jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'fixtures_called_off_check') then
+    alter table fixtures add constraint fixtures_called_off_check check (jsonb_typeof(called_off) = 'array');
+  end if;
+end $$;
+-- The away player's extra points were brought in part way through: matches finished before this day were played without them.
+alter table competitions add column if not exists away_start_from date;
+
+-- Postpone a match and note who called it off (null = the weather, or nobody). A captain can only answer for their own team.
+-- On a match that is already off, only the league can change it.
+create or replace function public.call_off_fixture(fid uuid, by_team uuid default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare f fixtures; officer boolean := coalesce(public.can_manage('matchnights'), false);
+begin
+  select * into f from fixtures where id = fid for update;
+  if not found then raise exception 'That match is not on the website'; end if;
+  if not coalesce(public.can_edit_fixture(fid), false) then raise exception 'You are not allowed to change this fixture'; end if;
+  if by_team is not null and by_team not in (f.home_team_id, f.away_team_id) then raise exception 'That team is not playing in this match'; end if;
+  if by_team is not null and not officer and not coalesce(public.is_captain_of(by_team), false) then raise exception 'You can only answer for your own team'; end if;
+  if f.status <> 'postponed' then perform public.set_fixture_status(fid, 'postponed');
+  elsif not officer then raise exception 'This match is already off'; end if;
+  update fixtures set called_off =
+    coalesce((select jsonb_agg(c order by c->>'at') from jsonb_array_elements(called_off) c where (c->>'at')::timestamptz <> postponed_at), '[]'::jsonb)
+    || case when by_team is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object('by', by_team, 'at', postponed_at)) end
+  where id = fid;
+end $$;
+revoke all on function public.call_off_fixture(uuid, uuid) from public, anon;
+grant execute on function public.call_off_fixture(uuid, uuid) to authenticated;
+
+create or replace function public.schema_version() returns int language sql immutable as $$ select 49 $$;
 grant execute on function public.schema_version() to anon, authenticated;
 notify pgrst, 'reload schema';
