@@ -305,12 +305,17 @@ export function leagueMarks(ctx, league, { highlightTeamId, shown } = {}) {
     rowClass: (r) => [r === top ? "lt-top" : "", ups.has(r) ? "lt-up" : "", downs.has(r) ? "lt-down" : "", alt(r) ? "lt-alt" : "", mine(r) && r !== top ? "lt-mine" : "", r === last ? "lt-last" : ""].join(" "),
     strong,
     pos: (r) => html`<span class="lt-pos"><b class="lt-circ">${r.pos}</b>${move(r)}</span>`,
-    team: (r) => html`<span class="lt-team">${teamLink(r.team, strong(r))}${chip(r)}</span>`,
+    team: (r) => html`<span class="lt-team">${teamLink(r.team, strong(r))}${r.out ? html` <small class="muted">(pulled out)</small>` : ""}${chip(r)}</span>`,
     // The highest points total in green; the points of the teams in the relegation places in red.
     pts: (r) => (topPts > 0 && r.pts === topPts ? html`<span class="lt-pts">${r.pts}</span>` : downs.has(r) ? html`<span class="lt-pts down">${r.pts}</span>` : r.pts),
     key: keys.length ? html`<p class="lt-key">${keys}</p>` : "",
   };
 }
+
+/** Round 136: the line under a table when a team has pulled out — what it means for everyone's points. */
+export const withdrawnText = (ctx, w) => `${ctx.team.get(w.team_id)?.name ?? "A team"} pulled out on ${fmtDate(`${w.withdrawn_on}T12:00:00Z`)}. ${w.results === "void" ? "Their matches no longer count for any team."
+  : `Results up to then still count${w.points_each ? `, and teams get ${w.points_each} ${w.points_each === 1 ? "point" : "points"} for each match against them that wasn't played` : ""}.`}`;
+export const withdrawnNote = (ctx, league) => (ctx.withdrawalsIn?.(league.id) ?? []).map((w) => html`<p class="lt-key">${withdrawnText(ctx, w)}</p>`);
 
 export function leagueTablePanel(ctx, league, { limit = Infinity, highlightTeamId, around = 0 } = {}) {
   // around (round 48, the personal home page): just the part of the table round the highlighted team —
@@ -335,7 +340,7 @@ export function leagueTablePanel(ctx, league, { limit = Infinity, highlightTeamI
     // Form (Rich, round 25): on the full table, when the page has loaded it (see core/form.js).
     ...(ctx.form && !Number.isFinite(limit) ? [{ label: "Form", cell: (r) => html`<span class="lt-form">${formChipsFn(ctx.form.team(r.team.id))}</span>`, cls: "hide-sm lt-form-cell" }] : []),
   ], rows, { highlight: m.highlight, rowClass: m.rowClass, empty: "No teams in this league yet." });
-  return panel(html`${trophy(league, "tiny", { always: false })}${league.name} Table`, html`${table}${m.key}${provisionalNote(ctx, league)}`, {
+  return panel(html`${trophy(league, "tiny", { always: false })}${league.name} Table`, html`${table}${m.key}${withdrawnNote(ctx, league)}${provisionalNote(ctx, league)}`, {
     foot: Number.isFinite(limit) ? { href: urls.standings(league), label: "View full table" } : null, cls: "lt-panel",
   });
 }

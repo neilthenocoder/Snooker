@@ -63,6 +63,7 @@ export default async (request) => {
       current.then((s) => s && Promise.all([
         ask(`fixtures?select=*,frames(*),breaks(*)&season_id=eq.${s.id}&order=starts_at.asc&${all}`),
         ask(`byes?select=*&season_id=eq.${s.id}&order=bye_on.asc&${all}`),
+        ask(`team_withdrawals?select=*&season_id=eq.${s.id}&order=withdrawn_on.asc&${all}`),
       ])),
       // The menu's LIVE button.
       ask(`fixtures?select=*&status=eq.in_progress&${all}`), ask(`competition_matches?select=*&status=eq.in_progress&${all}`),

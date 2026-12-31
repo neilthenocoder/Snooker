@@ -76,11 +76,21 @@ const tableOrder = (a, b) =>
   b.pts - a.pts || b.w - a.w || (b.f - b.a) - (a.f - a.a) || a.name.localeCompare(b.name);
 const sameTableRank = (a, b) => a.pts === b.pts && a.w === b.w && a.f - a.a === b.f - b.a;
 
+// ── A team pulls out (round 136) ─────────────────────────────────
+// `out` below is this league's list of teams that have pulled out (the team_withdrawals table):
+// { team_id, withdrawn_on, results: "void" | "keep", points_each, keep_players, shield_to, missed: { teamId: n } }.
+/** A match that no longer counts for anybody, because one of the two teams pulled out and their results were wiped. */
+export const isVoid = (fixture, out = []) => out.some((w) => w.results === "void" && [fixture.home_team_id, fixture.away_team_id].includes(w.team_id));
+/** The matches they had left on the day: not played, nothing on the card. (withdraw_team() in schema.sql has the same rule.) */
+export const matchesLeft = (teamId, on, fixtures, framesByFixture, dayOf) => fixtures.filter((f) => [f.home_team_id, f.away_team_id].includes(teamId)
+  && (f.status === "postponed" || (f.status === "scheduled" && dayOf(f.starts_at) >= on)) && !framesByFixture.get(f.id)?.length);
+
 /** League table: [{team, name, p, w, d, l, f, a, pts, pos}] — tied teams share a position. */
-export function leagueTable(teams, fixtures, framesByFixture) {
-  const rows = new Map(teams.map((t) => [t.id, { team: t, name: t.name, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0, pts: 0 }]));
+export function leagueTable(teams, fixtures, framesByFixture, out = []) {
+  const wiped = new Set(out.filter((w) => w.results === "void").map((w) => w.team_id));
+  const rows = new Map(teams.filter((t) => !wiped.has(t.id)).map((t) => [t.id, { team: t, name: t.name, p: 0, w: 0, d: 0, l: 0, f: 0, a: 0, pts: 0 }]));
   for (const fx of fixtures) {
-    if (!isCounted(fx)) continue;
+    if (!isCounted(fx) || isVoid(fx, out)) continue;
     const s = matchScore(framesByFixture.get(fx.id));
     const sides = [[fx.home_team_id, s.home, s.away], [fx.away_team_id, s.away, s.home]];
     for (const [teamId, forF, againstF] of sides) {
@@ -90,6 +100,12 @@ export function leagueTable(teams, fixtures, framesByFixture) {
       if (forF > againstF) r.w++; else if (forF < againstF) r.l++; else r.d++;
       r.pts += teamMatchPoints({ framesFor: forF, framesAgainst: againstF });
     }
+  }
+  for (const w of out) {
+    if (w.results === "void") continue;
+    if (rows.has(w.team_id)) rows.get(w.team_id).out = w;
+    // Points for the matches the other teams never got to play, if the league gives any.
+    if (w.points_each) for (const [id, n] of Object.entries(w.missed ?? {})) if (rows.has(id) && !out.some((o) => o.team_id === id)) rows.get(id).pts += n * w.points_each;
   }
   return assignPositions([...rows.values()].sort(tableOrder), sameTableRank);
 }
@@ -146,10 +162,14 @@ export function shieldHolder(league, fixtures, framesByFixture) {
   let holderId = league.shield_team_id ?? null;
   let since = null;
   const history = [];
+  // Round 136: a holder that pulls out hands the shield on (league.shieldMoves is set in core/context.js).
+  const moves = [...(league.shieldMoves ?? [])];
+  const handOn = (day) => { for (let i = moves.findIndex((m) => m.from === holderId && m.on <= day); i >= 0; i = moves.findIndex((m) => m.from === holderId && m.on <= day)) holderId = moves.splice(i, 1)[0].to; };
   if (!holderId) return { holderId: null, since, history };
   const played = fixtures.filter((f) => f.league_id === league.id && isCounted(f))
     .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   for (const fx of played) {
+    handOn(fx.starts_at.slice(0, 10));
     if (![fx.home_team_id, fx.away_team_id].includes(holderId)) continue;
     const s = matchScore(framesByFixture.get(fx.id));
     const holderIsHome = fx.home_team_id === holderId;
@@ -158,6 +178,7 @@ export function shieldHolder(league, fixtures, framesByFixture) {
     history.push({ fixture: fx, from: holderId, to, defended: !challengerWon });
     if (challengerWon) { holderId = to; since = fx; }
   }
+  handOn("9999");
   return { holderId, since, history };
 }
 

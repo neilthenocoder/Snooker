@@ -4,8 +4,9 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.113.0";
+export const SITE_VERSION = "1.114.0";
 export const CHANGES = [
+  "Round 136 (Rich, 31 December) — Admin → League → Team pulls out: pick the team and the date, choose whether their results are wiped or kept, and see the table before and after. The tables, rankings, fixtures, bye weeks and reminder emails follow by themselves, and one button puts everything back",
   "Round 135 (Rich, 30 December) — Home page banner: only the headline, text and buttons open the story, not the whole photo",
   "League tables on phones: the shaded rows are rounded on the right as well, like the home page",
   "Player and team pages: the news pictures start in line with the rest of the page",

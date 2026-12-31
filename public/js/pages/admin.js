@@ -20,6 +20,7 @@ import { importPage } from "../admin/import.js";
 import { handicapsPage } from "../admin/handicaps.js";
 import { entriesPage } from "../admin/entries.js";
 import { rolesPage } from "../admin/roles.js";
+import { withdrawalsPage } from "../admin/withdrawals.js";
 import { activityPage } from "../admin/activity.js";
 import { backupPage } from "../admin/backup.js";
 import { awardsPage } from "../admin/awards.js";
@@ -52,7 +53,7 @@ const backIcon = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7
 const NAV = [
   ["Match nights", [["overview", "Overview"], ["results", "Results to approve"]]],
   ["Fixtures", [["season_wizard", "New season step by step"], ["fixtures", "All fixtures"], ["byes", "Bye weeks"], ["generator", "Fixture generator"], ["import", "Import from CSV"]]],
-  ["League", [["leagues", "Leagues"], ["teams", "Teams"], ["players", "Players"], ["cueviews", "CueViews to approve"], ["handicaps", "Handicaps"], ["handicap_suggest", "Suggested handicaps"], ["venues", "Venues"], ["seasons", "Seasons"]]],
+  ["League", [["leagues", "Leagues"], ["teams", "Teams"], ["withdrawals", "Team pulls out"], ["players", "Players"], ["cueviews", "CueViews to approve"], ["handicaps", "Handicaps"], ["handicap_suggest", "Suggested handicaps"], ["venues", "Venues"], ["seasons", "Seasons"]]],
   ["Competitions", [["comp_wizard", "Set up step by step"], ["competitions", "Competitions"], ["entries", "Entries to approve"], ["draws", "Draws, results & live scores"], ["scoreboard", "Live scoreboard"], ["awards", "Presentation awards"], ["past_winners", "Past winners"]]],
   ["People", [["accounts", "Logins"]]],
   // Rich, round 24: the long "Website" list split into groups.
@@ -142,6 +143,7 @@ const ITEM = {
   campaigns: ["mail", "Write and send newsletters."],
   subscribers: ["users", "Everyone signed up to the newsletter."],
   newsletter_setup: ["popup", "The newsletter sign-up box and pop-up.", "/newsletter"],
+  withdrawals: ["users", "A team leaves part-way through the season: put the points and fixtures right."],
   roles: ["shield", "What each role is allowed to do."],
   security: ["lock", "Two-step login, sign-in history and safety settings."],
   versions: ["history", "Each update of the website, and what changed."],
@@ -157,7 +159,7 @@ function sectionsFor(user) {
 }
 const pagesIn = (sec) => sec.groups.flatMap(([, items]) => items);
 const SPECIAL = { overview, results, generator, draws, media: mediaPage, stats: statsPage, import: importPage, handicaps: handicapsPage, entries: entriesPage,
-  roles: rolesPage, activity: activityPage, backup: backupPage, awards: awardsPage, scoreboard: scoreboardPage, emails: emailsPage, cueviews: cueviewsPage, write: newsWizardPage, approvals: newsApprovePage,
+  withdrawals: withdrawalsPage, roles: rolesPage, activity: activityPage, backup: backupPage, awards: awardsPage, scoreboard: scoreboardPage, emails: emailsPage, cueviews: cueviewsPage, write: newsWizardPage, approvals: newsApprovePage,
   campaigns: campaignsPage, subscribers: subscribersPage, market: marketPage, comments: commentsPage, menu: menuPage, seo: seoPage, links: linksPage, performance: performancePage, security: securityPage, versions: versionsPage, handicap_suggest: handicapSuggestPage,
   support: supportPage, support_categories: supportCategoriesPage, comp_wizard: compWizardPage, season_wizard: seasonWizardPage };
 // Pages that show a red number when something is waiting.

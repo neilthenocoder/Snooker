@@ -3606,3 +3606,16 @@ html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .res-more > .b
 /* 7. Past meetings: the score in black boxes, as everywhere else. */
 .score-tiles { display: inline-flex; gap: 3px; }
 .score-tiles i { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; background: var(--score-bg); color: var(--score-ink); font-style: normal; font-weight: 700; }
+
+/* Round 136: Admin → League → Team pulls out. */
+.wd-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.wd-set { margin: 0; padding: 0; border: 0; display: grid; gap: 12px; }
+.wd-set legend { padding: 0; margin-bottom: 12px; font-weight: 700; }
+[data-only][hidden] { display: none !important; }
+.wd-pad { padding: 0 var(--adm-in, 16px) var(--adm-in, 16px); }
+html:not(#x) body:not(#sb):not(#sc):not(#sp) #admin-body label.wd-choice { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; margin: 0; cursor: pointer; }
+.wd-choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; }
+.wd-choice small { display: block; font-weight: 400; }
+.wd-out { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.wd-out > div { flex: 1 1 320px; }
+@media (max-width: 720px) { .wd-tables { grid-template-columns: minmax(0, 1fr); } }

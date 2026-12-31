@@ -4,7 +4,7 @@
 // sideways when a season has more leagues than fit). The page of tiles is still there: /seasons/<season>/league-tables.
 import { html, mount, $ } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
-import { breadcrumb, urls, leagueMarks, provisionalNote, seasonPicker } from "../core/components.js";
+import { breadcrumb, urls, leagueMarks, provisionalNote, withdrawnNote, seasonPicker } from "../core/components.js";
 import { setTitle, adminEdit } from "../core/router.js";
 import { loadForm, formChips } from "../core/form.js";
 
@@ -31,7 +31,7 @@ export default async function tables(view, { query, user }) {
           ${form ? html`<td class="tb-form">${formChips(form.team(r.team.id), { links: false })}</td>` : ""}</tr>`)}</tbody>
       </table></div>
       ${rows.length ? "" : html`<p class="sb-empty">No teams in this league yet.</p>`}
-      ${m.key}${provisionalNote(ctx, l)}
+      ${m.key}${withdrawnNote(ctx, l)}${provisionalNote(ctx, l)}
       <div class="tb-more">
         <a class="sb-pill-link" href="${urls.standings(l)}${seasonQ}#players">${l.short_name || l.name} rankings</a>
         <a class="sb-pill-link" href="${urls.standings(l)}${seasonQ}#breaks">${l.short_name || l.name} breaks</a>

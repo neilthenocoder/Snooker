@@ -36,6 +36,7 @@ export default async () => {
   if (error) { console.log("Reminders: could not read the fixtures —", error.message); return; }
   let sent = 0;
   for (const fx of due ?? []) {
+    if (fx.cancelled) continue;   // round 136: the other team has pulled out of the league
     // Claim it first, so a second run can never send it twice.
     const { data: claimed } = await sb.from("fixtures").update({ reminder_sent_at: new Date().toISOString() }).eq("id", fx.id).is("reminder_sent_at", null).select("id");
     if (!claimed?.length) continue;

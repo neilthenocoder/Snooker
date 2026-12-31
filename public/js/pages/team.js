@@ -53,7 +53,7 @@ export default async function team(view, { params, query, user }) {
       ${breadcrumb([["Home", "/"], ["Our League", "/league"], ["Seasons", "/seasons"], [`${ctx.season?.name} Season`, urls.season(ctx.season)], [`Fixtures & Results ${seasonShort(ctx.season)}`, `/fixtures?season=${ctx.season?.id}`], [title]])}
       ${profileHero({
         picture: html`<span class="pp-hero__crest">${badge(team)}</span>`, small: "Team", big: team.name,
-        meta: [league ? html`<a href="${urls.standings(league)}">${league.name}</a>` : "", started ? html`<b>${ord(row.pos)}</b> in the table` : "", venue ? html`<a href="${urls.venue(venue)}">${venue.name}</a>` : ""],
+        meta: [league ? html`<a href="${urls.standings(league)}">${league.name}</a>` : "", started ? html`<b>${ord(row.pos)}</b> in the table` : "", ctx.withdrawalOf(team.id) ? `Pulled out on ${fmtDate(`${ctx.withdrawalOf(team.id).withdrawn_on}T12:00:00Z`)}` : "", venue ? html`<a href="${urls.venue(venue)}">${venue.name}</a>` : ""],
         follow: followButton("team", team.id, user), look: heroLook(team, site),
       })}
     </div>

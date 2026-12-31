@@ -130,7 +130,7 @@ export const DEFAULT_AREAS = {
 export const SECTION_AREA = {
   overview: "matchnights", results: "matchnights",
   fixtures: "fixtures", byes: "fixtures", generator: "fixtures", import: ["fixtures", "league", "matchnights"],
-  leagues: "league", teams: "league", players: "league", venues: "league", seasons: "league",
+  withdrawals: "league", leagues: "league", teams: "league", players: "league", venues: "league", seasons: "league",
   handicaps: "handicaps",
   competitions: "competitions", entries: "competitions", draws: "competitions",
   scoreboard: "livescoring", awards: { any: ["website", "competitions"] }, key_dates: { any: ["website", "competitions"] },

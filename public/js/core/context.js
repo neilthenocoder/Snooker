@@ -1,7 +1,7 @@
 // Turns raw season data into lookups and calculated tables (via rules.js).
 import { loadSeason, currentSeason, settings, loadCompetitions, currentCompetitions } from "./api.js";
 import { buildBracket, winnerSide, compScoreText, roundName, entryPlayers } from "./bracket.js";
-import { leagueTable, playerRankings, matchScore, isCounted, isProvisional, isNotUpdated } from "./rules.js";
+import { leagueTable, playerRankings, matchScore, isCounted, isProvisional, isNotUpdated, isVoid } from "./rules.js";
 import { ukDay } from "./dom.js";
 
 /** The Monday (YYYY-MM-DD, UK) of the week an ISO date and time falls in. */
@@ -20,7 +20,10 @@ function groupBy(rows, key) {
 
 export async function seasonContext(seasonId) {
   const id = seasonId || (await currentSeason())?.id;
-  const raw = await loadSeason(id);
+  const loaded = await loadSeason(id);
+  // Round 136: teams that have pulled out. Each league carries its own hand-overs of the shield (see shieldHolder in rules.js).
+  const withdrawals = loaded.withdrawals ?? [];
+  const raw = !withdrawals.length ? loaded : { ...loaded, leagues: loaded.leagues.map((l) => ({ ...l, shieldMoves: withdrawals.filter((w) => w.league_id === l.id && w.shield_to).map((w) => ({ on: w.withdrawn_on, from: w.team_id, to: w.shield_to })) })) };
   const framesByFixture = groupBy(raw.frames, "fixture_id");
   const memo = new Map();
   const once = (key, fn) => (memo.has(key) ? memo.get(key) : memo.set(key, fn()).get(key));
@@ -45,6 +48,10 @@ export async function seasonContext(seasonId) {
       const isPast = raw.season && !raw.season.is_current && played.size > 0;
       return raw.teams.filter((t) => played.has(t.id) || (!isPast && t.league_id === leagueId && t.active !== false));
     }),
+    withdrawalsIn: (leagueId) => withdrawals.filter((w) => w.league_id === leagueId),
+    withdrawalOf: (teamId) => withdrawals.find((w) => w.team_id === teamId) ?? null,
+    // The league's matches that count for its players: not those of a team whose players' results were wiped as well.
+    playerFixturesIn: (leagueId, list) => { const gone = withdrawals.filter((w) => w.league_id === leagueId && !w.keep_players); return gone.length ? list.filter((f) => !isVoid(f, gone)) : list; },
     fixturesIn: (leagueId) => raw.fixtures.filter((f) => f.league_id === leagueId),
     fixturesFor: (teamId) => raw.fixtures.filter((f) => f.home_team_id === teamId || f.away_team_id === teamId),
     // The weeks a team sits out (a league with an odd number of teams). Not matches: they count for nothing.
@@ -54,7 +61,7 @@ export async function seasonContext(seasonId) {
     playersOf: (teamId) => raw.players.filter((p) => p.team_id === teamId && !["not_playing", "deceased"].includes(p.status)),
 
     standings: (leagueId) => once(`st:${leagueId}`, () =>
-      leagueTable(ctx.teamsIn(leagueId), ctx.fixturesIn(leagueId), framesByFixture)),
+      leagueTable(ctx.teamsIn(leagueId), ctx.fixturesIn(leagueId), framesByFixture, ctx.withdrawalsIn(leagueId))),
     // The table as it stood before the latest week that has a result: what the "moved since last week"
     // arrows are measured against. A week runs Monday to Sunday (UK). Null in the first week of results.
     fixturesBeforeLastWeek: (leagueId) => once(`fb:${leagueId}`, () => {
@@ -66,19 +73,19 @@ export async function seasonContext(seasonId) {
     }),
     previousStandings: (leagueId) => once(`pv:${leagueId}`, () => {
       const before = ctx.fixturesBeforeLastWeek(leagueId);
-      return before ? leagueTable(ctx.teamsIn(leagueId), before, framesByFixture) : null;
+      return before ? leagueTable(ctx.teamsIn(leagueId), before, framesByFixture, ctx.withdrawalsIn(leagueId)) : null;
     }),
     // Round 131: the player rankings as they stood then, for the same arrows.
     previousRankings: (leagueId) => once(`pr:${leagueId}`, () => {
       const before = ctx.fixturesBeforeLastWeek(leagueId);
-      return before ? playerRankings(ctx.playersIn(leagueId), before, framesByFixture, raw.breaks) : null;
+      return before ? playerRankings(ctx.playersIn(leagueId), ctx.playerFixturesIn(leagueId, before), framesByFixture, raw.breaks) : null;
     }),
     rankings: (leagueId) => once(`rk:${leagueId}`, () =>
-      playerRankings(ctx.playersIn(leagueId), ctx.fixturesIn(leagueId), framesByFixture, raw.breaks)),
+      playerRankings(ctx.playersIn(leagueId), ctx.playerFixturesIn(leagueId, ctx.fixturesIn(leagueId)), framesByFixture, raw.breaks)),
     // Does this league's table include any result that isn't approved yet? (Rich, round 23: the note under the tables.)
     provisionalIn: (leagueId) => ctx.fixturesIn(leagueId).some((f) => isProvisional(f) && (framesByFixture.get(f.id)?.length ?? 0) > 0),
     breaksIn: (leagueId) => once(`br:${leagueId}`, () => {
-      const fx = new Set(ctx.fixturesIn(leagueId).filter(isCounted).map((f) => f.id));
+      const fx = new Set(ctx.playerFixturesIn(leagueId, ctx.fixturesIn(leagueId)).filter(isCounted).map((f) => f.id));
       return raw.breaks.filter((b) => fx.has(b.fixture_id))
         .map((b) => ({ ...b, player: ctx.player.get(b.player_id), fixture: ctx.fixture.get(b.fixture_id) }))
         .sort((a, b) => b.value - a.value);

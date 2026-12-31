@@ -79,15 +79,17 @@ export function loadSeason(seasonId) {
   const key = `season:${seasonId}`;
   if (!cache.has(key)) {
     cache.set(key, (async () => {
-      const [seasons, leagues, venues, teams, players, { fixtures, frames, breaks }, byes] = await Promise.all([
+      const [seasons, leagues, venues, teams, players, { fixtures, frames, breaks }, byes, withdrawals] = await Promise.all([
         table("seasons", "name"), table("leagues", "sort"), table("venues", "name"),
         table("teams", "name"), table("players", "full_name"),
         // No season yet (brand-new database): show everything else with no fixtures.
         seasonId ? seasonFixtures(seasonId) : { fixtures: [], frames: [], breaks: [] },
         // Bye weeks: shown in fixture lists only. (No table yet = schema.sql hasn't been re-run: carry on without them.)
         seasonId ? selectAll(() => db.from("byes").select("*").eq("season_id", seasonId).order("bye_on")).catch(() => []) : [],
+        // Round 136: teams that have pulled out this season (no table yet = none).
+        seasonId ? selectAll(() => db.from("team_withdrawals").select("*").eq("season_id", seasonId).order("withdrawn_on")).catch(() => []) : [],
       ]);
-      return { season: seasons.find((s) => s.id === seasonId), seasons, leagues, venues, teams, players, fixtures, frames: withLegacyFrames(fixtures, frames), breaks, byes };
+      return { season: seasons.find((s) => s.id === seasonId), seasons, leagues, venues, teams, players, fixtures, frames: withLegacyFrames(fixtures, frames), breaks, byes, withdrawals };
     })().catch((e) => { cache.delete(key); throw e; }));
   }
   return cache.get(key);
@@ -358,6 +360,18 @@ export async function drawFrames(fixtureId, home, away) {
   const d = await run(db.rpc("draw_frames", { fid: fixtureId, p_home: home, p_away: away }));
   invalidate();
   return d;
+}
+/** Round 136: a team pulls out of the league. Gives back how many matches were cancelled. */
+export async function withdrawTeam({ season, team, on, results, points, keepPlayers, shieldTo }) {
+  const n = await run(db.rpc("withdraw_team", { p_season: season, p_team: team, p_on: on, p_results: results, p_points: points, p_keep_players: keepPlayers, p_shield_to: shieldTo || null }));
+  invalidate();
+  return n;
+}
+/** …and is put back in, with everything as it was. */
+export async function reinstateTeam(season, team) {
+  const n = await run(db.rpc("reinstate_team", { p_season: season, p_team: team }));
+  invalidate();
+  return n;
 }
 /** League officers only: take the draw away (frames not yet scored are emptied). */
 export async function clearFrameDraw(fixtureId) {

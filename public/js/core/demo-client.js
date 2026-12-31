@@ -7,6 +7,8 @@
 // ─────────────────────────────────────────────────────────────
 import { buildSeed } from "../demo/seed-data.js";
 import { SCHEMA_VERSION } from "./version.js";
+import { matchesLeft } from "./rules.js";
+import { ukDay } from "./dom.js";
 import { DEFAULT_SUPPORT_CATEGORIES } from "./support.js";
 
 const KEY = "sbdsl-demo-db-v15";
@@ -110,7 +112,7 @@ class Query {
     const rows = (state.tables[this.table] ??= []);
     let data;
     if (this.action === "select") {
-      data = rows.filter((r) => this.matches(r));
+      data = rows.filter((r) => this.matches(r) && !(this.table === "fixtures" && r.cancelled));   // as the "hide cancelled" policy
       for (const [col, asc] of [...this.orders].reverse())
         data.sort((a, b) => (a[col] > b[col] ? 1 : a[col] < b[col] ? -1 : 0) * (asc ? 1 : -1));
       data = data.slice(this.from, this.to + 1);
@@ -524,6 +526,35 @@ export const demoClient = {
       Object.assign(row, { team_id: args.p_team, status: "playing", needs_review: true, review_from: "no_team" });
       persist(); emit("players", [row]);
       return { data: null, error: null };
+    }
+    if (name === "withdraw_team" || name === "reinstate_team") {
+      // Mirrors withdraw_team() and reinstate_team() in supabase/schema.sql (round 136).
+      const t = state.tables, no = (message) => ({ data: null, error: { message } }), list = (t.team_withdrawals ??= []);
+      const who = me(), mine = (f) => f.season_id === args.p_season && [f.home_team_id, f.away_team_id].includes(args.p_team);
+      if (!who || !(who.role === "admin" || ((t.role_permissions ?? []).find((r) => r.role === who.role)?.areas ?? (who.role === "league_admin" ? ["league"] : [])).includes("league"))) return no("Only a league officer can do this");
+      const done = list.find((w) => w.season_id === args.p_season && w.team_id === args.p_team);
+      if (name === "reinstate_team") {
+        if (!done) return no("This team has not pulled out");
+        const others = new Set(list.filter((w) => w !== done && w.season_id === args.p_season).map((w) => w.team_id));
+        const back = t.fixtures.filter((f) => f.cancelled && mine(f) && !others.has(f.home_team_id) && !others.has(f.away_team_id));
+        back.forEach((f) => { f.cancelled = false; });
+        t.team_withdrawals = list.filter((w) => w !== done); t.byes = (t.byes ?? []).filter((b) => b.withdrawal_id !== done.id);
+        persist(); emit("fixtures", []);
+        return { data: back.length, error: null };
+      }
+      if (done) return no("This team has already pulled out");
+      if (t.fixtures.some((f) => mine(f) && f.status === "in_progress" && !f.cancelled)) return no("They have a match being played. Finish its scorecard first");
+      const lg = t.fixtures.find(mine)?.league_id; if (!lg) return no("This team has no matches this season");
+      const framesOf = new Map(); for (const f of t.frames) framesOf.set(f.fixture_id, [...(framesOf.get(f.fixture_id) ?? []), f]);
+      const left = matchesLeft(args.p_team, args.p_on, t.fixtures.filter((f) => f.season_id === args.p_season && !f.cancelled), framesOf, ukDay), opp = (f) => (f.home_team_id === args.p_team ? f.away_team_id : f.home_team_id);
+      const w = { id: newId(), season_id: args.p_season, league_id: lg, team_id: args.p_team, withdrawn_on: args.p_on, results: args.p_results, points_each: args.p_points ?? 0, keep_players: args.p_keep_players ?? true, shield_to: args.p_shield_to ?? null, missed: {} };
+      for (const f of left) { w.missed[opp(f)] = (w.missed[opp(f)] ?? 0) + 1; f.cancelled = true; }
+      list.push(w); t.byes ??= [];
+      for (const f of left) { const day = ukDay(f.starts_at), team_id = opp(f);
+        if (f.status === "scheduled" && !list.some((x) => x.season_id === w.season_id && x.team_id === team_id) && !t.fixtures.some((x) => !x.cancelled && x.season_id === w.season_id && [x.home_team_id, x.away_team_id].includes(team_id) && ukDay(x.starts_at) === day)
+          && !t.byes.some((b) => b.season_id === w.season_id && b.team_id === team_id && b.bye_on === day)) t.byes.push({ id: newId(), season_id: w.season_id, league_id: lg, team_id, bye_on: day, withdrawal_id: w.id }); }
+      persist(); emit("fixtures", []);
+      return { data: left.length, error: null };
     }
     if (name === "draw_frames" || name === "clear_frame_draw") {
       // Mirrors draw_frames() and clear_frame_draw() in supabase/schema.sql (round 122).
