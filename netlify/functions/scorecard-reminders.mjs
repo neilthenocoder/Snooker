@@ -34,8 +34,14 @@ export default async () => {
     .in("status", ["scheduled", "in_progress"]).is("reminder_sent_at", null)
     .gte("starts_at", new Date(now - 7 * 864e5).toISOString()).lte("starts_at", new Date(now - 10 * 3600e3).toISOString());
   if (error) { console.log("Reminders: could not read the fixtures —", error.message); return; }
+  // Round 136: no reminders for the matches of a team that has pulled out of the league (teams.pulled_out, by season).
+  // If the teams can't be read, stop: better a reminder a day late than one about a cancelled match.
+  const { data: everyTeam, error: teamsError } = await sb.from("teams").select("*");
+  if (teamsError) { console.log("Reminders: could not read the teams —", teamsError.message); return; }
+  const pulledOut = (id, seasonId) => !!everyTeam.find((t) => t.id === id)?.pulled_out?.[seasonId];
   let sent = 0;
   for (const fx of due ?? []) {
+    if (pulledOut(fx.home_team_id, fx.season_id) || pulledOut(fx.away_team_id, fx.season_id)) continue;
     // Claim it first, so a second run can never send it twice.
     const { data: claimed } = await sb.from("fixtures").update({ reminder_sent_at: new Date().toISOString() }).eq("id", fx.id).is("reminder_sent_at", null).select("id");
     if (!claimed?.length) continue;

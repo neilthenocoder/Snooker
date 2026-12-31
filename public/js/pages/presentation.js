@@ -6,7 +6,7 @@ import { html, mount, fmtDate } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
 import { table, loadCompetitions } from "../core/api.js";
 import { awardSide, awardTrophy, competitionFinal } from "../core/awards.js";
-import { isCounted, matchScore, shieldHolder, shieldTable } from "../core/rules.js";
+import { isCounted, matchScore, shieldTable } from "../core/rules.js";
 import { breadcrumb, trophy, urls, teamLink, playerLink, panel, dataTable, shortName, badge, seasonPicker, breakTag, blankAvatar } from "../core/components.js";
 import { setTitle, adminEdit } from "../core/router.js";
 
@@ -98,7 +98,7 @@ function reviewBody(ctx, awards, comps, data, look) {
     ${ctx.leagues.map((league) => {
       const rows = ctx.standings(league.id).filter((r) => r.p > 0);
       if (!rows.length) return "";
-      const shield = league.shield_team_id ? shieldTable(shieldHolder(league, ctx.fixtures, ctx.framesByFixture).history)[0] : null;
+      const shield = league.shield_team_id ? shieldTable(ctx.shield(league))[0] : null;
       const podium = [rows[1], rows[0], rows[2]].filter(Boolean);
       // Old seasons brought in as final scores only have no frame-by-frame record, so no player rankings.
       const ranked = ctx.rankings(league.id).slice(0, 5);

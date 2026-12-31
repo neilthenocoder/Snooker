@@ -4,7 +4,7 @@ import { seasonContext } from "../core/context.js";
 import { loadFixture, headToHead, subscribe, setMatchPhotos, fixtureBoards } from "../core/api.js";
 import { onTable } from "../core/live-score.js";
 import { uploadImage } from "../core/upload.js";
-import { matchScore, frameWinner, breakPoints, isShieldMatch, RULES, isLiveNow } from "../core/rules.js";
+import { matchScore, frameWinner, breakPoints, isOut, RULES, isLiveNow } from "../core/rules.js";
 import { canEditFixture, canAddMatchPhotos, MATCH_PHOTO_LIMIT } from "../core/auth.js";
 import { breadcrumb, panel, dataTable, resultsList, matchStatus, urls, teamLink, playerLink, badge, gallery, outcomeTag, breakTag, breakList, liveSoonTag } from "../core/components.js";
 import { setTitle, adminEdit, sideContext } from "../core/router.js";
@@ -84,7 +84,7 @@ export default async function match(view, { params, user }) {
     const playerName = (id) => ctx.player.get(id)?.full_name ?? "–";
     const nameLink = (id, ext) => { const p = ctx.player.get(id); return p ? html`<a href="${urls.player(p)}">${p.full_name}</a>${ext ? html` <span class="ext-tag" title="Extra player">Ext</span>` : ""}` : "–"; };
     const league = ctx.league.get(fx.league_id);
-    const shield = league?.shield_team_id ? isShieldMatch(league, fx, ctx.fixtures, ctx.framesByFixture) : { isShield: false };
+    const shield = ctx.shieldMatch(league, fx);
     const won = (s) => played && fx.status !== "in_progress" && score[s] > score[s === "home" ? "away" : "home"];
     // Match night photos: added by the home captain / vice captain, shown here and in that week's news report.
     const photos = fx.gallery ?? [], mayAddPhotos = canAddMatchPhotos(user, fx);
@@ -98,18 +98,21 @@ export default async function match(view, { params, user }) {
         <div class="mh-body">
           <a class="mh-side ${won("home") ? "won" : lost("home") ? "lost" : ""}" href="${home ? urls.team(home) : "#"}">${badge(home)}<span>${home?.name}</span></a>
           <div class="mh-score"><b class="${won("home") ? "won" : lost("home") ? "lost" : ""}">${played ? score.home : "–"}</b><i>:</i><b class="${won("away") ? "won" : lost("away") ? "lost" : ""}">${played ? score.away : "–"}</b>
-            ${isLiveNow(fx, Date.now(), (Number(score.home) || 0) + (Number(score.away) || 0)) ? html`<span class="live-dot">Live</span>` : fx.status === "in_progress" && played ? html`<small>Awaiting result</small>` : played ? html`<small>${fx.status === "approved" ? "Final" : fx.status.replace("_", " ")}</small>` : ctx.notUpdated?.(fx) ? html`<small class="not-upd">Not updated yet</small>` : html`<small>${fmtTime(fx.starts_at)}</small>${liveSoonTag(fx)}`}</div>
+            ${isLiveNow(fx, Date.now(), (Number(score.home) || 0) + (Number(score.away) || 0)) ? html`<span class="live-dot">Live</span>` : fx.status === "in_progress" && played ? html`<small>Awaiting result</small>` : played ? html`<small>${fx.status === "approved" ? "Final" : isOut(fx) ? "Doesn't count" : fx.status.replace("_", " ")}</small>` : ctx.notUpdated?.(fx) ? html`<small class="not-upd">Not updated yet</small>` : fx.status === "cancelled" ? html`<small>Cancelled</small>` : html`<small>${fmtTime(fx.starts_at)}</small>${liveSoonTag(fx)}`}</div>
           <a class="mh-side ${won("away") ? "won" : lost("away") ? "lost" : ""}" href="${away ? urls.team(away) : "#"}">${badge(away)}<span>${away?.name}</span></a>
         </div>
-        ${!played && !["in_progress", "postponed"].includes(fx.status) && !ctx.notUpdated?.(fx) ? countdown(fx.starts_at) : ""}
+        ${!played && !["in_progress", "postponed", "cancelled"].includes(fx.status) && !ctx.notUpdated?.(fx) ? countdown(fx.starts_at) : ""}
         ${shield.isShield ? html`<div class="mh-foot">🛡 <a href="${urls.shield(league)}">${league.shield_name || "Shield"}</a> match — ${ctx.team.get(shield.holderId)?.name} defending</div>` : ""}
       </div></div>
       <div class="wrap stack" style="margin-top:24px">
         ${board ? html`<a class="live-draw-note" href="${urls.scoreboard(board)}"><span class="live-dot">Live</span> <b>Frame ${board.frame_no}</b> is being scored ball by ball: ${playerName(board.player_a_id)} ${board.state?.frame?.a ?? 0} – ${board.state?.frame?.b ?? 0} ${playerName(board.player_b_id)} — watch it →</a>` : ""}
+        ${fx.out ? html`<div class="notice"><b>${fx.out.name} pulled out of the league on ${fmtLongDate(fx.out.at)}.</b> ${fx.status === "void"
+          ? "This match no longer counts for either team or their players: no points, frames, ranking points or breaks. The result is kept here for the record."
+          : html`This match is cancelled${fx.out.team_id === fx.home_team_id ? (away ? html` and ${away.name} have a bye week` : "") : home ? html` and ${home.name} have a bye week` : ""}.`}</div>` : ""}
         <div class="btn-row">
           ${canEditFixture(user, fx) ? html`<a class="btn" href="${urls.scorecard(fx)}">${played ? "Edit scorecard" : "Enter scorecard"}</a>` : ""}
           ${safeHref(fx.scorecard_url) ? html`<a class="btn ghost" href="${safeHref(fx.scorecard_url)}" target="_blank" rel="noopener">Photo of the paper scorecard</a>` : ""}
-          ${played && !scoreOnly && fx.status !== "in_progress" ? html`<button type="button" class="btn blue" data-share-card>Share the result</button>` : ""}
+          ${played && !scoreOnly && fx.status !== "in_progress" && !isOut(fx) ? html`<button type="button" class="btn blue" data-share-card>Share the result</button>` : ""}
         </div>
         ${panel("Results", dataTable([
           { label: "Team", cell: ([, t]) => teamLink(t) },
@@ -153,7 +156,7 @@ export default async function match(view, { params, user }) {
             { label: "Breaks", cell: (f) => breakList(breaks.filter((b) => b.frame_no === f.frame_no).map((b) => ({ name: playerName(b.player_id), value: b.value, extra: breakPoints(b.value) ? `+${breakPoints(b.value)} ranking pts` : "" }))), cls: "hide-sm" },
           ], frames))}
           <div class="compare">${bar("Points", "points")}${bar("Wins", "wins")}${bar("Loss", "loss")}${bar("Brks", "brks")}</div>
-        ` : html`<div class="notice">No frames entered yet${fx.status === "scheduled" ? " — check back on match night." : "."}</div>`}
+        ` : fx.status === "cancelled" ? "" : html`<div class="notice">No frames entered yet${fx.status === "scheduled" ? " — check back on match night." : "."}</div>`}
         ${summary?.sentences.length ? panel("Head to head", html`<div class="h2h-summary">${summary.sentences.map((s) => html`<p>${s}</p>`)}</div>`) : ""}
         ${panel("Past Meetings", resultsList(ctx, past, { scoreFn: (f) => { const s = matchScore(h2hFrames.get(f.id)); return html`<span class="score-tiles"><i>${s.home}</i><i>${s.away}</i></span>`; } }))}
       </div>`);

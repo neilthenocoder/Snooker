@@ -3606,3 +3606,23 @@ html:not(#x) body:not(#sb):not(#y):not([data-page="admin"]) #view .res-more > .b
 /* 7. Past meetings: the score in black boxes, as everywhere else. */
 .score-tiles { display: inline-flex; gap: 3px; }
 .score-tiles i { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; background: var(--score-bg); color: var(--score-ink); font-style: normal; font-weight: 700; }
+
+/* ── Round 136: a team pulls out of the league ── */
+.sb-table-wrap ~ .out-note { background: none; padding: 12px 0 0; }
+.status.void, .status.cancelled { background: var(--soft); color: var(--ink-muted, var(--muted)); }
+tr.is-out td, .res-mini.is-out { opacity: .72; }
+.form-below { margin-top: 20px; }
+.po-body { display: grid; gap: 16px; padding: 18px; }
+.po-body > p, .po-tables h4 { margin: 0; }
+.po-tables { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.po-tables > div { display: grid; gap: 8px; min-width: 0; }
+.po-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.po-table :is(th, td) { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--soft); }
+.po-table :is(th, td):nth-child(2) { text-align: left; width: 45%; }
+.po-table th { font-size: 12px; color: var(--ink-muted, var(--muted)); }
+.po-table td:last-child, .po-table .is-it td { font-weight: 700; }
+.po-table .is-it td { background: var(--soft); }
+.po-list { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.po-more summary { cursor: pointer; font-weight: 700; }
+.po-choose { display: grid; gap: 6px; max-width: 420px; font-weight: 700; }
+@media (max-width: 900px) { .po-tables { grid-template-columns: minmax(0, 1fr); } }

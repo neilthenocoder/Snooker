@@ -376,7 +376,7 @@ function fixturesTab(el, { ctx, user, team }) {
     ${isCaptain(user) ? html`<p class="muted" style="margin:0">You can enter and edit scorecards for your own team's matches until the league admin approves them.
       A photo of the paper scorecard is needed before a result can be submitted. A match that hasn't started can be postponed here.
       <b>Home matches:</b> press <b>Photos</b> to add match night pictures — they show on the match page and in that week's news report.</p>` : ""}
-    ${panel(`${team.name} fixtures ${ctx.season?.name ?? ""}`, fixturesTable(ctx, ctx.fixturesFor(team.id), {
+    ${panel(`${team.name} fixtures ${ctx.season?.name ?? ""}`, fixturesTable(ctx, [...ctx.fixturesFor(team.id), ...ctx.outFixturesFor(team.id)], {
       byes: ctx.byesFor(team.id), forTeam: team.id,
       actions: (f) => canEditFixture(user, f)
         ? html`<span class="btn-row" style="flex-wrap:nowrap"><a class="btn small" href="${urls.scorecard(f)}">${ctx.hasResult(f) ? "Edit scorecard" : "Enter scorecard"}</a>

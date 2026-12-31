@@ -332,6 +332,8 @@ export async function crud(el, res, { preset = {}, editId = null, onChange = () 
     </form>`));
     if (!res.single && !keepPlace) box.scrollIntoView({ behavior: "smooth", block: "start" });
     keepPlace = false;
+    // Round 136: a section can have something of its own under the form (res.below — e.g. Teams: "Team has pulled out").
+    if (res.below && editing.id) { const under = document.createElement("div"); under.className = "form-below"; box.append(under); res.below(under, editing); }
     const formEl = $("[data-crud-form]", box);
     formEl.addEventListener("click", (e) => {
       const tab = e.target.closest("[data-form-tab]");

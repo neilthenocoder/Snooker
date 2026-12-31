@@ -50,7 +50,7 @@ export default async function calendar(view, { query }) {
     ...(ctx.byes ?? []).map((b) => {
       const t = ctx.team.get(b.team_id);
       return { id: b.id, when: `${b.bye_on}T00:00:00.000Z`, day: b.bye_on, allDay: true, kind: "bye", status: "",
-        href: t ? urls.team(t) : "/fixtures", title: `${t?.name ?? "A team"}: bye week`, sub: ctx.league.get(b.league_id)?.name ?? "", teams: [b.team_id] };
+        href: t ? urls.team(t) : "/fixtures", title: `${t?.name ?? "A team"}: bye week`, sub: [ctx.league.get(b.league_id)?.name, b.out ? `${b.out.name} pulled out` : ""].filter(Boolean).join(" · "), teams: [b.team_id] };
     }),
   ].filter((e) => e.status !== "postponed").sort((a, b) => a.when.localeCompare(b.when));
   const dayOf = (e) => e.day ?? ukDay(e.when);

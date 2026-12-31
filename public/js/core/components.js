@@ -1,8 +1,8 @@
 // Reusable building blocks. Every table, panel and card on the site
 // is drawn by one of these functions — change it here, it changes everywhere.
-import { html, fmtDate, fmtTime, fmtDay, ukDay, notUKTime, zoneName, fmtAgo } from "./dom.js";
+import { html, fmtDate, fmtTime, fmtDay, ukDay, notUKTime, zoneName, fmtAgo, fmtLongDate } from "./dom.js";
 import { urls } from "./urls.js";
-import { isProvisional, PROVISIONAL_NOTE, frameWinner, NOT_UPDATED, isLiveSoon } from "./rules.js";
+import { isProvisional, PROVISIONAL_NOTE, frameWinner, NOT_UPDATED, isLiveSoon, isOut } from "./rules.js";
 import { formBadge as formBadgeFn, formChips as formChipsFn } from "./form.js";
 /** The picture for a player with no photo (round 77): one of Rich's generic cartoon players.
  * Round 78 (Neil: "look at the player's name first"): the first name decides a man or a woman, then the player's id
@@ -93,10 +93,10 @@ export const personCard = (p, note = "") => html`<a class="person-card" href="${
 export const teamLink = (team, strong = false) =>
   team ? html`<a class="team-cell ${strong ? "strong" : ""}" href="${urls.team(team)}">${badge(team)}${team.name}</a>` : "–";
 
-export const statusBadge = (status) => html`<span class="status ${status}">${String(status).replace("_", " ")}</span>`;
+export const statusBadge = (status) => (["void", "cancelled"].includes(status) ? matchStatus(status) : html`<span class="status ${status}">${String(status).replace("_", " ")}</span>`);
 
 /** A match's status in words a visitor uses (the dashboard keeps the officers' own words). Round 132. */
-const MATCH_STATUS = { scheduled: "To be played", in_progress: "Being played", submitted: "Result in, waiting for the league to check it", approved: "Final result", postponed: "Postponed" };
+const MATCH_STATUS = { void: "Doesn't count", cancelled: "Cancelled", scheduled: "To be played", in_progress: "Being played", submitted: "Result in, waiting for the league to check it", approved: "Final result", postponed: "Postponed" };
 export const matchStatus = (status) => html`<span class="status ${status}">${MATCH_STATUS[status] ?? String(status ?? "").replace("_", " ")}</span>`;
 
 /** Signed handicap: +16, -14, 0. */
@@ -190,6 +190,11 @@ export function dataTable(columns, rows, { highlight = () => false, rowClass = (
 }
 /** A break, highlighted (Rich, round 22): every break shown on the site — league or competition — is in a gold pill. */
 export const breakTag = (v, provisional = false) => (v ? html`<span class="tally brk ${provisional ? "prov" : ""}" title="${provisional ? "Not official until the result is approved" : ""}">${v}${provisional ? "*" : ""}</span>` : "–");
+/** Round 136, under a league table: who has pulled out of the league, and when. */
+export const pulledOutNote = (ctx, league) => (ctx.outOf?.(league.id) ?? []).map(({ team, at }) => html`<p class="table-note out-note"><a href="${urls.team(team)}">${team.name}</a> pulled out of the league on ${fmtLongDate(at)}. Their matches don't count.</p>`);
+/** What the shield's holders are: "Won 6 Oct 2026 · 2 defences". `shield` is ctx.shield(league). */
+export const shieldSince = ({ holderId, since, given, defences }) => (!holderId ? "The league is choosing who holds it next"
+  : `${since ? `Won ${fmtDate(since.starts_at)}` : given ? `Given to them on ${fmtDate(given)}` : "Holders since the start of the season"}${defences ? ` · ${defences} defence${defences > 1 ? "s" : ""}` : ""}`);
 /** Under a table, rankings or breaks that include scores not approved yet (Rich, round 23). */
 export const provisionalNote = (ctx, league) => (ctx.provisionalIn?.(league.id) ? html`<p class="table-note prov-note">* ${PROVISIONAL_NOTE}</p>` : "");
 /** "Chris Rowe 34, Pete Tregear 41" with each break highlighted. `list` = [{ name, value, extra }] */
@@ -308,7 +313,7 @@ export function leagueMarks(ctx, league, { highlightTeamId, shown } = {}) {
     team: (r) => html`<span class="lt-team">${teamLink(r.team, strong(r))}${chip(r)}</span>`,
     // The highest points total in green; the points of the teams in the relegation places in red.
     pts: (r) => (topPts > 0 && r.pts === topPts ? html`<span class="lt-pts">${r.pts}</span>` : downs.has(r) ? html`<span class="lt-pts down">${r.pts}</span>` : r.pts),
-    key: keys.length ? html`<p class="lt-key">${keys}</p>` : "",
+    key: html`${pulledOutNote(ctx, league)}${keys.length ? html`<p class="lt-key">${keys}</p>` : ""}`,
   };
 }
 
@@ -549,6 +554,8 @@ function sideBox(ctx, news, count, box) {
 
 // ── fixtures ──────────────────────────────────────────────────
 export function resultText(ctx, fx) {
+  if (fx.status === "cancelled") return "–";
+  if (fx.status === "void") { const s = ctx.scoreOf(fx); return `${s.home} - ${s.away}`; }
   if (fx.status === "postponed") return "P - P";
   if (ctx.notUpdated?.(fx)) return NOT_UPDATED;
   if (!ctx.hasResult(fx)) return fmtTime(fx.starts_at);
@@ -572,18 +579,18 @@ export function fixturesTable(ctx, fixtures, { actions, byes = [], forTeam = nul
   // the date under them, and any buttons on a line of their own — nothing has to be slid sideways to reach "Enter scorecard".
   return html`<div class="fx-list">${dataTable([
     { label: "Date", cell: (f) => fmtDate(f.starts_at), cls: "fx-date" },
-    { label: "Fixtures", cell: (f) => (f.bye ? html`<span class="bye-row">${ctx.team.get(f.team_id)?.name} <b>Bye week</b></span>`
+    { label: "Fixtures", cell: (f) => (f.bye ? html`<span class="bye-row">${ctx.team.get(f.team_id)?.name} <b>Bye week</b>${f.out ? html` <small class="muted">(${f.out.name} pulled out)</small>` : ""}</span>`
       : html`<a href="${urls.match(f)}">${ctx.team.get(f.home_team_id)?.name} vs ${ctx.team.get(f.away_team_id)?.name}</a>`), cls: "fx-name" },
-    { label: "Results", cell: (f) => (f.bye ? html`<span class="fx-none">–</span>` : ctx.notUpdated?.(f) ? notUpdatedTag() : html`<span class="res-score ${done(f) ? "done" : ""}">${resultText(ctx, f)}</span>${f.status === "in_progress" ? html` <span class="live-dot">Live</span>` : liveSoonTag(f)}`), cls: "num fx-res" },
+    { label: "Results", cell: (f) => (f.bye ? html`<span class="fx-none">–</span>` : ctx.notUpdated?.(f) ? notUpdatedTag() : isOut(f) ? html`${f.status === "void" ? html`<span class="res-score">${resultText(ctx, f)}</span> ` : ""}${matchStatus(f.status)}` : html`<span class="res-score ${done(f) ? "done" : ""}">${resultText(ctx, f)}</span>${f.status === "in_progress" ? html` <span class="live-dot">Live</span>` : liveSoonTag(f)}`), cls: "num fx-res" },
     ...(forTeam ? [{ label: "Won / Lost", cell: (f) => outcomeTag(outcome(f)) || html`<span class="fx-none">–</span>`, cls: "num fx-out" }] : []),
     { label: "League", cell: (f) => ctx.league.get(f.league_id)?.name, cls: "hide-sm" },
     { label: "Season", cell: () => ctx.season?.name, cls: "hide-sm" },
     { label: "Venue", cell: (f) => { const v = ctx.venue.get(f.venue_id); return v ? html`<a href="${urls.venue(v)}">${v.name}</a>` : "–"; }, cls: "hide-sm" },
     actions
       ? { label: "", cell: (f) => (f.bye ? "" : actions(f)), cls: "fx-act" }
-      : { label: "Article", cell: (f) => (f.bye ? "No match" : html`<a href="${urls.match(f)}">${ctx.hasResult(f) ? "Recap" : "Preview"}</a>`), cls: "fx-art" },
+      : { label: "Article", cell: (f) => (f.bye || f.status === "cancelled" ? "No match" : html`<a href="${urls.match(f)}">${ctx.hasResult(f) || f.status === "void" ? "Recap" : "Preview"}</a>`), cls: "fx-art" },
     { label: "Postponed", cell: (f) => (f.status === "postponed" ? "Yes" : "-"), cls: "hide-sm" },
-  ], rows, { rowClass: (f) => (f.bye ? "is-bye" : ""), empty: "No fixtures for this season yet." })}</div>${zoneNote()}`;
+  ], rows, { rowClass: (f) => (f.bye ? "is-bye" : isOut(f) ? "is-out" : ""), empty: "No fixtures for this season yet." })}</div>${zoneNote()}`;
 }
 
 /** For visitors outside the UK: a small line saying the times are in their own time zone. Nothing for UK visitors. */

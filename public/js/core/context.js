@@ -1,7 +1,7 @@
 // Turns raw season data into lookups and calculated tables (via rules.js).
 import { loadSeason, currentSeason, settings, loadCompetitions, currentCompetitions } from "./api.js";
 import { buildBracket, winnerSide, compScoreText, roundName, entryPlayers } from "./bracket.js";
-import { leagueTable, playerRankings, matchScore, isCounted, isProvisional, isNotUpdated } from "./rules.js";
+import { leagueTable, playerRankings, matchScore, isCounted, isProvisional, isNotUpdated, markPulledOut, pulledOut, isOut, shieldHolder, isShieldMatch } from "./rules.js";
 import { ukDay } from "./dom.js";
 
 /** The Monday (YYYY-MM-DD, UK) of the week an ISO date and time falls in. */
@@ -18,17 +18,47 @@ function groupBy(rows, key) {
   return m;
 }
 
-export async function seasonContext(seasonId) {
+/**
+ * `suppose` (round 136): work it all out as if these teams were different — a list of changed team rows. It is how the
+ * admin shows the table "after" before anything is saved.
+ */
+export async function seasonContext(seasonId, { suppose = [] } = {}) {
   const id = seasonId || (await currentSeason())?.id;
-  const raw = await loadSeason(id);
+  let raw = await loadSeason(id);
+  if (suppose.length) raw = { ...raw, teams: raw.teams.map((t) => suppose.find((s) => s.id === t.id) ?? t) };
   const framesByFixture = groupBy(raw.frames, "fixture_id");
+
+  // Round 136 (league rule 10): a team that has pulled out. Its played matches ("void") and the ones it still had to play
+  // ("cancelled") leave the fixtures, the breaks and the bye weeks here, in one place, so nothing further on can count them.
+  // They are kept in `outFixtures`, for the pages that show them with a label. Nobody has pulled out: nothing changes.
+  const teamById = byId(raw.teams);
+  const everyFixture = raw.fixtures;
+  const out = raw.teams.map((t) => ({ id: t.id, team: t, ...(pulledOut(t, id) ?? {}) })).filter((x) => x.at);
+  const isGone = new Set(out.map((x) => x.id));
+  let outFixtures = [];
+  if (out.length) {
+    const all = raw.fixtures.map((f) => markPulledOut(f, teamById, framesByFixture.has(f.id)));
+    outFixtures = all.filter(isOut);
+    const fixtures = all.filter((f) => !isOut(f)), outIds = new Set(outFixtures.map((f) => f.id));
+    // Each cancelled match is a bye week for the opponents — unless they have another match that day.
+    const busy = new Set(fixtures.flatMap((f) => [f.home_team_id, f.away_team_id].map((t) => `${t}|${ukDay(f.starts_at)}`)));
+    const byes = (raw.byes ?? []).filter((b) => !isGone.has(b.team_id));
+    for (const f of outFixtures) {
+      if (f.status !== "cancelled") continue;
+      const team_id = [f.home_team_id, f.away_team_id].find((t) => !isGone.has(t)), bye_on = ukDay(f.starts_at);
+      if (!team_id || busy.has(`${team_id}|${bye_on}`)) continue;
+      busy.add(`${team_id}|${bye_on}`);
+      byes.push({ id: `out-${f.id}`, season_id: f.season_id, league_id: f.league_id, team_id, bye_on, out: f.out });
+    }
+    raw = { ...raw, fixtures, breaks: raw.breaks.filter((b) => !outIds.has(b.fixture_id)), byes: byes.sort((a, b) => a.bye_on.localeCompare(b.bye_on)) };
+  }
   const memo = new Map();
   const once = (key, fn) => (memo.has(key) ? memo.get(key) : memo.set(key, fn()).get(key));
 
   const ctx = {
     ...raw,
-    team: byId(raw.teams), league: byId(raw.leagues), venue: byId(raw.venues),
-    player: byId(raw.players), fixture: byId(raw.fixtures),
+    team: teamById, league: byId(raw.leagues), venue: byId(raw.venues),
+    player: byId(raw.players), fixture: byId([...raw.fixtures, ...outFixtures]),
     framesByFixture,
     framesOf: (fixtureId) => (framesByFixture.get(fixtureId) ?? []).slice().sort((a, b) => a.frame_no - b.frame_no),
     breaksOf: (fixtureId) => raw.breaks.filter((b) => b.fixture_id === fixtureId),
@@ -41,20 +71,30 @@ export async function seasonContext(seasonId) {
     // current season) every active team placed in the league. Past seasons keep
     // their own line-up, even when teams have since folded or changed league.
     teamsIn: (leagueId) => once(`tm:${leagueId}`, () => {
-      const played = new Set(raw.fixtures.filter((f) => f.league_id === leagueId).flatMap((f) => [f.home_team_id, f.away_team_id]));
+      const played = new Set(everyFixture.filter((f) => f.league_id === leagueId).flatMap((f) => [f.home_team_id, f.away_team_id]));
       const isPast = raw.season && !raw.season.is_current && played.size > 0;
       return raw.teams.filter((t) => played.has(t.id) || (!isPast && t.league_id === leagueId && t.active !== false));
     }),
     fixturesIn: (leagueId) => raw.fixtures.filter((f) => f.league_id === leagueId),
     fixturesFor: (teamId) => raw.fixtures.filter((f) => f.home_team_id === teamId || f.away_team_id === teamId),
+    // Round 136: the teams of a league that have pulled out this season, [{ id, team, at }], and their matches —
+    // all of them, or the ones to show in one team's list (its own cancelled ones; an opponent has a bye week instead).
+    outOf: (leagueId) => out.filter((x) => x.team.league_id === leagueId || outFixtures.some((f) => f.league_id === leagueId && f.out.team_id === x.id)),
+    outFixtures,
+    outFixturesFor: (teamId) => outFixtures.filter((f) => [f.home_team_id, f.away_team_id].includes(teamId) && (f.status === "void" || isGone.has(teamId))),
+    // The weekly shield: who holds it, since when, and its story (see shieldHolder in rules.js).
+    shield: (league) => once(`sh:${league.id}`, () => shieldHolder(league, everyFixture, framesByFixture, out)),
+    shieldMatch: (league, fixture) => (league?.shield_team_id ? isShieldMatch(ctx.shield(league), fixture) : { holderId: null, isShield: false }),
     // The weeks a team sits out (a league with an odd number of teams). Not matches: they count for nothing.
     byesFor: (teamId) => (raw.byes ?? []).filter((b) => b.team_id === teamId),
     playersIn: (leagueId) => { const t = new Set(ctx.teamsIn(leagueId).map((x) => x.id)); return raw.players.filter((p) => t.has(p.team_id)); },
     // A team's squad today: not those who have stopped playing or are no longer with us (their results still count above).
     playersOf: (teamId) => raw.players.filter((p) => p.team_id === teamId && !["not_playing", "deceased"].includes(p.status)),
 
+    // The teams in the table: a team that has pulled out leaves it.
+    tableTeams: (leagueId) => ctx.teamsIn(leagueId).filter((t) => !isGone.has(t.id)),
     standings: (leagueId) => once(`st:${leagueId}`, () =>
-      leagueTable(ctx.teamsIn(leagueId), ctx.fixturesIn(leagueId), framesByFixture)),
+      leagueTable(ctx.tableTeams(leagueId), ctx.fixturesIn(leagueId), framesByFixture)),
     // The table as it stood before the latest week that has a result: what the "moved since last week"
     // arrows are measured against. A week runs Monday to Sunday (UK). Null in the first week of results.
     fixturesBeforeLastWeek: (leagueId) => once(`fb:${leagueId}`, () => {
@@ -66,7 +106,7 @@ export async function seasonContext(seasonId) {
     }),
     previousStandings: (leagueId) => once(`pv:${leagueId}`, () => {
       const before = ctx.fixturesBeforeLastWeek(leagueId);
-      return before ? leagueTable(ctx.teamsIn(leagueId), before, framesByFixture) : null;
+      return before ? leagueTable(ctx.tableTeams(leagueId), before, framesByFixture) : null;
     }),
     // Round 131: the player rankings as they stood then, for the same arrows.
     previousRankings: (leagueId) => once(`pr:${leagueId}`, () => {

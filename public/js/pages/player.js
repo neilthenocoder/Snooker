@@ -6,7 +6,7 @@ import { playerRankings, frameWinner, breakPoints, EXT_PER_SEASON } from "../cor
 import { answered } from "../core/cueview.js";
 import { buildBracket, competitionStandings, inEntry } from "../core/bracket.js";
 import { listItems } from "../core/list-field.js";
-import { breadcrumb, dataTable, avatar, badge, teamLink, urls, gallery, cueviewSection, handicapText, handicapMove, breakTag, notUpdatedTag, trophy, standingTag, outcomeTag } from "../core/components.js";
+import { breadcrumb, dataTable, avatar, badge, teamLink, urls, gallery, cueviewSection, handicapText, handicapMove, breakTag, notUpdatedTag, trophy, standingTag, outcomeTag, matchStatus } from "../core/components.js";
 import { followButton } from "../core/my-snooker.js";
 import { setTitle, adminEdit, sideContext } from "../core/router.js";
 import { profileHero, heroLook, profileTabs, statTiles, profileSection, nextMatch, teamForm, matesGrid, newsRail, teamNewsOf, wireProfile } from "../core/profile.js";
@@ -62,7 +62,9 @@ export default async function player(view, { params, user }) {
   const pct = (w, n) => (n ? `${Math.round((w / n) * 100)}%` : "–");
 
   // Frame-by-frame history, newest first.
-  const frameRows = playerPast.frames.map((fr) => ({ fr, fx: fixtureById.get(fr.fixture_id), side: fr.home_player_id === p.id ? "home" : "away" }))
+  // Round 136: frames against (or for) a team that has pulled out are listed too, marked, but counted nowhere above.
+  const outById = new Map(playerPast.void.fixtures.map((f) => [f.id, f]));
+  const frameRows = [...playerPast.frames, ...playerPast.void.frames].map((fr) => ({ fr, fx: fixtureById.get(fr.fixture_id) ?? outById.get(fr.fixture_id), side: fr.home_player_id === p.id ? "home" : "away" }))
     .filter((x) => x.fx).sort((a, b) => b.fx.starts_at.localeCompare(a.fx.starts_at) || a.fr.frame_no - b.fr.frame_no);
   const opp = (x) => ctx.player.get(x.fr[`${x.side === "home" ? "away" : "home"}_player_id`]) ?? allPlayers.find((q) => q.id === x.fr[`${x.side === "home" ? "away" : "home"}_player_id`]);
 
@@ -251,7 +253,7 @@ export default async function player(view, { params, user }) {
       { label: "Frame", cell: (x) => x.fr.frame_no, cls: "num hide-sm" },
       { label: "Opponent", cell: (x) => { const o = opp(x); return o ? html`<a href="${urls.player(o)}">${o.full_name}</a>${x.fr[`${x.side}_ext`] ? html` <span class="ext-tag" title="Played as the extra player">Ext</span>` : ""}` : "–"; } },
       { label: "Score", cell: (x) => `${x.fr[`${x.side}_points`] ?? "–"} - ${x.fr[`${x.side === "home" ? "away" : "home"}_points`] ?? "–"}`, cls: "num" },
-      { label: "Result", cell: (x) => { const w = frameWinner(x.fr); return w ? outcomeTag(w === x.side ? "won" : "lost") : "–"; } },
+      { label: "Result", cell: (x) => { const w = frameWinner(x.fr); if (x.fx.out) return matchStatus(x.fx.status); return w ? outcomeTag(w === x.side ? "won" : "lost") : "–"; } },
     ], frameRows, { empty: "Not updated yet.", phoneLimit: 12, more: "frames" })}</div></section>
 
     ${!gone && form?.n ? html`<section class="pp-sec"><div class="pp-sec__head"><h2>Form, match by match</h2></div>${formPanel(form, { name: p.full_name.split(" ")[0] })}</section>` : html`<span id="form"></span>`}
