@@ -274,7 +274,7 @@ A match scored without a link (a friendly, an exhibition) changes nothing in any
 
 **Meetings** (Admin → Meetings → `/meetings`): add the AGM or a committee meeting before it happens (date, time, place, agenda) and it shows as the next meeting; afterwards add the minutes, typed in or as a **PDF** (5 MB at most). Untick "Show on the website" to keep a draft.
 
-**Rules** (`/rules`): every info page ticked **Show on the Rules page** becomes a tab — for example "League Rules" and "Rules of the Game" — with a contents list made from its headings and a Print button.
+**Rules** (`/rules`): every info page ticked **Show on the Rules page** becomes a tab — for example "League Rules" and "Rules of the Game" — with a contents list made from its headings and a Print button. The full Rules of Snooker are the last tab (`core/snooker-rules.js`, only fetched when opened); an info page called "Rules of Snooker" with the box ticked replaces them. The league's rules went in with `supabase/fixes/round137-league-rules.sql` and are edited under Admin → Info pages & rules.
 
 **Formatted text.** Rules, info pages, minutes and sponsor pages are typed as plain text with a few marks (the form shows them, and has a **Preview** button):
 

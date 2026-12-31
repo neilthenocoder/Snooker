@@ -3626,3 +3626,63 @@ tr.is-out td, .res-mini.is-out { opacity: .72; }
 .po-more summary { cursor: pointer; font-weight: 700; }
 .po-choose { display: grid; gap: 6px; max-width: 420px; font-weight: 700; }
 @media (max-width: 900px) { .po-tables { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Round 137: the Rules page ── */
+.rules-page { --rules-gap: 24px; }
+.rules-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 20px; }
+.rules-head h1 { margin: 0; }
+.rules-lead { margin: 8px 0 0; color: var(--ink-muted, var(--muted)); max-width: 62ch; }
+.rules-tools { display: flex; gap: 8px; }
+.rules-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: var(--rules-gap); border-radius: var(--radius-pill); background: var(--surface); }
+.rules-tabs a { flex: 1; display: grid; place-items: center; min-height: 44px; padding: 6px 14px; border-radius: var(--radius-pill); text-align: center; font-weight: 600; font-size: 15px; line-height: 1.2; color: var(--ink-muted, var(--muted)); }
+.rules-tabs a:hover { background: var(--soft); }
+.rules-tabs a[aria-current] { background: var(--red); color: var(--on-red, #fff); font-weight: 700; }
+.rules-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: var(--rules-gap); align-items: start; }
+.rules-layout > :only-child { grid-column: 1 / -1; }
+.rules-toc { position: sticky; top: calc(var(--header-h, 64px) + 16px); max-height: calc(100vh - var(--header-h, 64px) - 32px); overflow: auto; padding: 18px; border-radius: 18px; background: var(--surface); }
+.rules-toc summary { cursor: pointer; font-weight: 700; }
+.rules-toc ol { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14px; line-height: 1.35; }
+.rules-toc a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--ink-muted, var(--muted)); }
+.rules-toc a:hover { background: var(--soft); color: var(--ink); }
+.rules-toc .l1 a { font-weight: 700; color: var(--ink); }
+.rules-toc .l2 a { padding-left: 20px; }
+.rules-toc .l1:not(:first-child) { margin-top: 10px; }
+.rules-body { display: grid; gap: var(--rules-gap); min-width: 0; font-size: 16px; line-height: 1.55; }
+.rules-card { padding: 28px 32px; border-radius: 18px; background: var(--surface); }
+.rules-card > h2 { margin: 0 0 18px; padding: 0; border: 0; font-size: 26px; line-height: 1.15; }
+.rules-card > h2 small { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: var(--red-text); }
+.rules-body a { color: var(--red-text); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.rules-body p { margin: 0; max-width: 74ch; }
+/* The league's rules: each one a row with its number in a badge. */
+.rules-card.rich > ol { list-style: none; margin: 0; padding: 0; max-width: none; counter-reset: rule; }
+.rules-card.rich > ol > li { counter-increment: rule; position: relative; margin: 0; padding: 14px 0 14px 54px; min-height: 60px; border-top: 1px solid var(--soft); }
+.rules-card.rich > ol > li::before { content: counter(rule); position: absolute; left: 0; top: 11px; display: grid; place-items: center; width: 36px; height: 32px; border-radius: 10px; background: var(--score-bg); color: var(--score-ink); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.rules-card.rich > ol > li ul { margin: 8px 0 0; }
+.rules-card :is(li, h2, h3, .rl):target { scroll-margin-top: calc(var(--header-h, 64px) + 20px); }
+.rules-card :is(li, .rl):is(:target, .is-here) { background: color-mix(in srgb, var(--brand-yellow, #FFD237) 26%, transparent); border-radius: 10px; }
+/* The Rules of Snooker: a numbered heading for each rule, then its (a) and (i) clauses. */
+.rules-intro { margin-bottom: 18px !important; color: var(--ink-muted, var(--muted)); }
+.rules-rule { display: grid; gap: 10px; padding: 22px 0; border-top: 1px solid var(--soft); }
+.rules-rule:last-child { padding-bottom: 0; }
+.rules-rule h3 { display: flex; align-items: center; gap: 12px; margin: 0; font-size: 19px; line-height: 1.25; }
+.rules-no { flex: none; display: grid; place-items: center; min-width: 36px; height: 32px; border-radius: 10px; background: var(--score-bg); color: var(--score-ink); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rl { display: flex; gap: 8px; }
+.rl-1 { padding-left: 0; } .rl-2 { padding-left: 38px; }
+.rl-no { flex: none; min-width: 30px; font-weight: 700; color: var(--ink-muted, var(--muted)); }
+.rl-1:not([id]) { padding-left: 38px; }
+.rules-source { font-size: 14px; color: var(--ink-muted, var(--muted)); }
+@media (max-width: 900px) {
+  .rules-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .rules-page { --rules-gap: 16px; }
+  .rules-toc { position: static; max-height: none; }
+}
+@media (max-width: 560px) {
+  .rules-card { padding: 22px 18px; }
+  .rules-card.rich > ol > li { padding-left: 48px; }
+  .rl-2 { padding-left: 24px; }
+  .rules-tabs a { font-size: 14px; padding: 6px 8px; }
+}
+@media print {
+  .site-header, .site-footer, #ticker, .rules-toc, .rules-tabs, .rules-tools, .breadcrumb, .edit-page, .to-top, .demo-banner, .live-pops, .app-bar { display: none !important; }
+  body { background: #fff; } .rules-layout { display: block; } .rules-card { padding: 0 0 20px; } .rl, .rules-card li { break-inside: avoid; }
+}
