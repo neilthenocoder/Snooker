@@ -1,4 +1,5 @@
 // Public page for one cup match: score, frames, breaks — updates live.
+import { openRulesHelp } from "../core/rules-help.js";
 import { safeHref, html, mount, fmtDate, fmtTime, fmtTimeBoth, fmtLongDate } from "../core/dom.js";
 import { countdown, startCountdowns } from "../core/countdown.js";
 import { loadCompMatch, loadCompetitions, subscribe, table } from "../core/api.js";
@@ -72,7 +73,7 @@ export default async function cupMatch(view, { params, user }) {
         ${venue ? html`<div class="mh-foot"><a href="${urls.venue(venue)}">${venue.name}</a></div>` : ""}
       </div>
       <div class="btn-row">${safeHref(match.scorecard_url) ? html`<a class="btn ghost" href="${safeHref(match.scorecard_url)}" target="_blank" rel="noopener">Photo of the paper scorecard</a>` : ""}${info.a && info.b && canEditCompMatch(user, match, [info.a, info.b], players) ? html`<a class="btn" href="/cup-scorecard/${match.no ?? match.id}">${frames.length ? "Update scorecard" : "Start scoring"}</a>` : ""}
-        ${match.status === "completed" && info.a && info.b ? html`<button type="button" class="btn blue" data-share-card>Share the result</button>` : ""}</div>
+        ${match.status === "completed" && info.a && info.b ? html`<button type="button" class="btn blue" data-share-card>Share the result</button>` : ""}<button type="button" class="btn ghost" data-rules>Rules</button></div>
       ${wo ? "" : panel("Frame by frame", dataTable([
         { label: "Frame", cell: (f) => f.frame_no, cls: "num" },
         { label: nameA, cell: (f) => html`<span class="${f.a_points > f.b_points ? "strong" : ""}">${sidePlayers(f, "a")}</span>`, cls: "right" },
@@ -84,6 +85,7 @@ export default async function cupMatch(view, { params, user }) {
       ], scored, { empty: match.status === "completed" ? "Only the final score was entered for this match." : "No frames yet — check back on match night." }))}
     </div>`);
     startCountdowns(view);
+    view.querySelector("[data-rules]")?.addEventListener("click", openRulesHelp);
     if (chat) view.querySelector("[data-chat-slot]")?.replaceWith(chat.button);
     // Round 40: the result as a square picture for social media.
     view.querySelector("[data-share-card]")?.addEventListener("click", () => {

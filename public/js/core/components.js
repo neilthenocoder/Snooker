@@ -527,7 +527,7 @@ function sideBox(ctx, news, count, box) {
     return html`<div class="res-more" id="res-${r.fx.id}"><div class="res-more-in">
       <p class="res-facts">${r.won ? html`<b>${r.won === "h" ? r.home : r.away}</b> won ${Math.max(r.hs, r.as)}–${Math.min(r.hs, r.as)}` : html`<b>Drawn</b> ${r.hs}–${r.as}`}${isProvisional(r.fx) ? html` <em>(waiting for approval)</em>` : ""}</p>
       <ul class="res-bits">
-        ${brk ? html`<li>Best break ${breakTag(brk.value, isProvisional(r.fx))} ${ctx.player.get(brk.player_id)?.full_name ?? ""}</li>` : html`<li>No breaks of 30 or more</li>`}
+        ${brk ? html`<li>Best break ${breakTag(brk.value, isProvisional(r.fx))} ${ctx.player.get(brk.player_id)?.full_name ?? ""}</li>` : r.fx.conceded ? html`<li>${ctx.team.get(r.fx.conceded.by)?.name} conceded the match</li>` : html`<li>No breaks of 30 or more</li>`}
         ${star && star[1] > 1 ? html`<li>${ctx.player.get(star[0])?.full_name ?? ""} won ${star[1]} frames</li>` : ""}
         ${venue ? html`<li>${venue.name} · ${fmtDate(r.fx.starts_at)}</li>` : ""}
       </ul>

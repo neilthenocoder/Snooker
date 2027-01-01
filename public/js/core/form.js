@@ -92,7 +92,7 @@ export async function loadForm(ctx, compsLoaded = null) {
       w === "home" ? home++ : away++;
       for (const side of ["home", "away"]) {
         const pid = fr[`${side}_player_id`];
-        if (!pid || (fr[`${side}_ext`] && !RULES.extCountsForRanking)) continue;
+        if (!pid || fr.legacy || (fr[`${side}_ext`] && !RULES.extCountsForRanking)) continue;
         const p = per.get(pid) ?? per.set(pid, { f: 0, a: 0, side, frames: new Set() }).get(pid);
         side === w ? p.f++ : p.a++;
         p.frames.add(fr.frame_no);

@@ -82,7 +82,8 @@ export async function openRulesHelp() {
       <input type="search" placeholder="Stuck? Type a word: foul, free ball, re-spotted black, late, walkover…" aria-label="Search the rules" autocomplete="off">
       <button type="button" data-close aria-label="Close">×</button></div>
     <div class="search-results" data-results><p class="search-hint">Searches the league's own rules and the rules of snooker.</p>
-      <div class="rh-chips">${["foul", "free ball", "re-spotted black", "miss", "touching ball", "concede"].map((w) => html`<button type="button" data-try="${w}">${w}</button>`)}</div></div>`);
+      <div class="rh-chips">${["foul", "free ball", "re-spotted black", "miss", "touching ball", "concede"].map((w) => html`<button type="button" data-try="${w}">${w}</button>`)}</div></div>
+    <p class="rh-all">Read them in full: <a href="/rules" target="_blank" rel="noopener">League &amp; Competition Rules</a> · <a href="/rules?p=${SNOOKER_TAB.slug}" target="_blank" rel="noopener">Rules of Snooker</a></p>`);
   document.body.append(dlg);
   const input = $("input", dlg), results = $("[data-results]", dlg);
   const close = () => { dlg.close(); dlg.remove(); };

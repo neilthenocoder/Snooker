@@ -4,7 +4,7 @@
 // ─────────────────────────────────────────────────────────────
 import { db, run, callFunction } from "./db.js";
 import { DEMO_MODE } from "../config.js";
-import { withLegacyFrames, markPulledOut, isOut } from "./rules.js";
+import { withLegacyFrames, legacyFrames, markPulledOut, isOut } from "./rules.js";
 
 const PAGE = 1000;           // Supabase returns at most 1000 rows per request
 const CHUNK = 100;           // keep "id in (...)" lists short enough for a URL
@@ -246,6 +246,12 @@ export async function callOffFixture(fid, by) {
   invalidate();
 }
 
+/** Round 139: a team concedes a match (5–0). `players`: the opponents who get the ranking points. by = null takes it back. */
+export async function concedeFixture(fid, by, players = []) {
+  await run(db.rpc("concede_fixture", { fid, by_team: by, p_players: players }));
+  invalidate();
+}
+
 // ── realtime ─────────────────────────────────────────────────────
 /** Call `onChange` whenever any of `tables` changes. Returns an unsubscribe function. */
 export function subscribe(tables, onChange) {
@@ -306,12 +312,15 @@ export async function replaceDraw(competitionId, rows) {
  * out are left out of all three, so they count towards nothing; their frames are in `void` (to be shown, not counted).
  */
 export async function playerHistory(playerId) {
-  const [asHome, asAway, breaks] = await Promise.all([
+  const [asHome, asAway, breaks, conceded] = await Promise.all([
     selectAll(() => db.from("frames").select("*").eq("home_player_id", playerId)),
     selectAll(() => db.from("frames").select("*").eq("away_player_id", playerId)),
     selectAll(() => db.from("breaks").select("*").eq("player_id", playerId)),
+    // Round 139: matches conceded to their team, for which they were named (no frames were played).
+    (DEMO_MODE ? selectAll(() => db.from("fixtures").select("*")) : selectAll(() => db.from("fixtures").select("*").not("conceded", "is", null))).catch(() => []),
   ]);
-  const frames = [...asHome, ...asAway];
+  const given = conceded.filter((f) => f.conceded?.players?.includes(playerId)).flatMap(legacyFrames).filter((f) => [f.home_player_id, f.away_player_id].includes(playerId));
+  const frames = [...asHome, ...asAway, ...given];
   const all = await marked(await selectIn("fixtures", "id", frames.map((f) => f.fixture_id)), frames);
   const out = new Map(all.filter(isOut).map((f) => [f.id, f])), on = (r) => !out.has(r.fixture_id);
   return { frames: frames.filter(on), fixtures: all.filter((f) => !out.has(f.id)), breaks: breaks.filter(on),

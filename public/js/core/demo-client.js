@@ -405,6 +405,27 @@ export const demoClient = {
     if (name === "schema_version") return { data: SCHEMA_VERSION, error: null };
     // Round 57: sending anything to the league needs a login (as the database: see the end of schema.sql).
     if (["enter_competitions", "submit_memory", "submit_cueview", "support_staff", "set_chat_off"].includes(name) && !me()) return { data: null, error: { message: "Please log in first" } };
+    if (name === "concede_fixture") {
+      // Mirrors concede_fixture() in supabase/schema.sql (round 139).
+      const t = state.tables, fx = t.fixtures.find((f) => f.id === args.fid), by = args.by_team ?? null, list = [...new Set(args.p_players ?? [])], who = me();
+      const no = (message) => ({ data: null, error: { message } });
+      if (!who || ["captain", "vice_captain", "player"].includes(who.role)) return no("Only a league officer can do this");
+      if (!fx) return no("That match is not on the website");
+      if (!by) {
+        if (!fx.conceded) return no("This match was not conceded");
+        Object.assign(fx, { status: fx.conceded.was, postponed_at: fx.conceded.was_off, home_score: null, away_score: null, conceded: null });
+      } else {
+        if (![fx.home_team_id, fx.away_team_id].includes(by)) return no("That team is not playing in this match");
+        if (!["scheduled", "in_progress", "postponed"].includes(fx.status)) return no("This match already has a result");
+        if (t.frames.some((f) => f.fixture_id === fx.id)) return no("There are players on this scorecard. Clear the draw, or take them off the card, first");
+        const winner = fx.home_team_id === by ? fx.away_team_id : fx.home_team_id;
+        if (list.length > 5 || list.some((id) => t.players.find((p) => p.id === id)?.team_id !== winner)) return no("Choose up to 5 players of the other team");
+        fx.conceded = { by, players: list, at: new Date().toISOString(), was: fx.status, was_off: fx.postponed_at ?? null };
+        Object.assign(fx, { home_score: winner === fx.home_team_id ? 5 : 0, away_score: winner === fx.away_team_id ? 5 : 0, status: "approved", postponed_at: null });
+      }
+      persist(); emit("fixtures", [fx]);
+      return { data: null, error: null };
+    }
     if (name === "call_off_fixture") {
       // Mirrors call_off_fixture() in supabase/schema.sql (round 138).
       const fx = state.tables.fixtures.find((f) => f.id === args.fid), by = args.by_team ?? null, who = me();
