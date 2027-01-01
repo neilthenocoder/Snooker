@@ -11,6 +11,7 @@ import { setTitle, adminEdit, sideContext } from "../core/router.js";
 import notFound from "./not-found.js";
 import { matchChat } from "../core/comments.js";
 import { headToHeadSummary } from "../core/h2h-summary.js";
+import { openRulesHelp } from "../core/rules-help.js";
 import { openShareCard } from "../core/share-card.js";
 
 export default async function match(view, { params, user }) {
@@ -98,7 +99,7 @@ export default async function match(view, { params, user }) {
         <div class="mh-body">
           <a class="mh-side ${won("home") ? "won" : lost("home") ? "lost" : ""}" href="${home ? urls.team(home) : "#"}">${badge(home)}<span>${home?.name}</span></a>
           <div class="mh-score"><b class="${won("home") ? "won" : lost("home") ? "lost" : ""}">${played ? score.home : "–"}</b><i>:</i><b class="${won("away") ? "won" : lost("away") ? "lost" : ""}">${played ? score.away : "–"}</b>
-            ${isLiveNow(fx, Date.now(), (Number(score.home) || 0) + (Number(score.away) || 0)) ? html`<span class="live-dot">Live</span>` : fx.status === "in_progress" && played ? html`<small>Awaiting result</small>` : played ? html`<small>${fx.status === "approved" ? "Final" : isOut(fx) ? "Doesn't count" : fx.status.replace("_", " ")}</small>` : ctx.notUpdated?.(fx) ? html`<small class="not-upd">Not updated yet</small>` : fx.status === "cancelled" ? html`<small>Cancelled</small>` : html`<small>${fmtTime(fx.starts_at)}</small>${liveSoonTag(fx)}`}</div>
+            ${isLiveNow(fx, Date.now(), (Number(score.home) || 0) + (Number(score.away) || 0)) ? html`<span class="live-dot">Live</span>` : fx.status === "in_progress" && played ? html`<small>Awaiting result</small>` : played ? html`<small>${fx.conceded && !isOut(fx) ? "Conceded" : fx.status === "approved" ? "Final" : isOut(fx) ? "Doesn't count" : fx.status.replace("_", " ")}</small>` : ctx.notUpdated?.(fx) ? html`<small class="not-upd">Not updated yet</small>` : fx.status === "cancelled" ? html`<small>Cancelled</small>` : html`<small>${fmtTime(fx.starts_at)}</small>${liveSoonTag(fx)}`}</div>
           <a class="mh-side ${won("away") ? "won" : lost("away") ? "lost" : ""}" href="${away ? urls.team(away) : "#"}">${badge(away)}<span>${away?.name}</span></a>
         </div>
         ${!played && !["in_progress", "postponed", "cancelled"].includes(fx.status) && !ctx.notUpdated?.(fx) ? countdown(fx.starts_at) : ""}
@@ -113,6 +114,7 @@ export default async function match(view, { params, user }) {
           ${canEditFixture(user, fx) ? html`<a class="btn" href="${urls.scorecard(fx)}">${played ? "Edit scorecard" : "Enter scorecard"}</a>` : ""}
           ${safeHref(fx.scorecard_url) ? html`<a class="btn ghost" href="${safeHref(fx.scorecard_url)}" target="_blank" rel="noopener">Photo of the paper scorecard</a>` : ""}
           ${played && !scoreOnly && fx.status !== "in_progress" && !isOut(fx) ? html`<button type="button" class="btn blue" data-share-card>Share the result</button>` : ""}
+          <button type="button" class="btn ghost" data-rules>Rules</button>
         </div>
         ${panel("Results", dataTable([
           { label: "Team", cell: ([, t]) => teamLink(t) },
@@ -136,7 +138,7 @@ export default async function match(view, { params, user }) {
               <small class="muted">${photos.length} of ${MATCH_PHOTO_LIMIT} · home captain or vice captain · they also appear in this week's news report</small>
             </div></div>` : ""}
         </div>`)}</div>` : ""}
-        ${scoreOnly ? html`<div class="notice">Only the final score was recorded for this match — there's no frame-by-frame scorecard.</div>` : played ? html`
+        ${fx.conceded ? html`<div class="notice"><b>${ctx.team.get(fx.conceded.by)?.name} conceded this match</b>, so it goes down as ${score.home}–${score.away}. No frames were played.${fx.conceded.players?.length ? html` ${RULES.frameWinPoints} ranking points each: ${fx.conceded.players.map((id, i) => html`${i ? ", " : ""}${nameLink(id)}`)}.` : ""}</div>` : scoreOnly ? html`<div class="notice">Only the final score was recorded for this match — there's no frame-by-frame scorecard.</div>` : played ? html`
           ${sides.map(([s, t]) => panel(t?.name ?? "", html`${dataTable([
             { label: "Player", cell: (r) => playerLink(r.player) },
             { label: "Position", cell: (r) => r.player?.position ?? "", cls: "hide-sm" },
@@ -163,6 +165,7 @@ export default async function match(view, { params, user }) {
     if (chat) $("[data-chat-slot]", view)?.replaceWith(chat.button);
     // Round 40: the result as a square picture for social media.
     startCountdowns(view);
+    $("[data-rules]", view)?.addEventListener("click", openRulesHelp);
     $("[data-share-card]", view)?.addEventListener("click", () => {
       const best = [...breaks].sort((a, b) => b.value - a.value)[0];
       const stars = sides.map(([s, t]) => [t, [...sideLines[s]].sort((a, b) => b.wins - a.wins || b.points - a.points)[0]]);

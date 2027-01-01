@@ -425,13 +425,16 @@ export function rearrangeBy(fixture) {
  * (fixtures.home_score / away_score) and no frames. This turns that score
  * into stand-in frames (no players, 1–0 each) so tables, the shield and the
  * fixture lists count them exactly like any other result.
+ * A conceded match (round 139: fixtures.conceded = { by, players }) is stored the same way, as 5–0. Its stand-in frames
+ * carry the winners' five players, so each of them gets the ranking points of a frame won.
  */
 export function legacyFrames(fixture) {
   const h = Number(fixture.home_score), a = Number(fixture.away_score);
   if (fixture.home_score == null || fixture.away_score == null || !Number.isFinite(h) || !Number.isFinite(a)) return [];
+  const c = fixture.conceded, who = (n, side) => (c && c.by !== fixture[`${side}_team_id`] ? c.players?.[n - 1] ?? null : null);
   const frame = (n, homeWon) => ({
     id: `legacy-${fixture.id}-${n}`, fixture_id: fixture.id, frame_no: n, legacy: true,
-    home_player_id: null, away_player_id: null, home_points: homeWon ? 1 : 0, away_points: homeWon ? 0 : 1,
+    home_player_id: who(n, "home"), away_player_id: who(n, "away"), home_points: homeWon ? 1 : 0, away_points: homeWon ? 0 : 1,
   });
   return [...Array.from({ length: h }, (_, i) => frame(i + 1, true)), ...Array.from({ length: a }, (_, i) => frame(h + i + 1, false))];
 }

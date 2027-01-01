@@ -1,7 +1,8 @@
 import { html, mount, $, toast, fmtTime, confirmBox } from "../core/dom.js";
 import { seasonContext } from "../core/context.js";
+import { askConcede } from "../core/concede.js";
 import { askCallOff } from "../core/call-off.js";
-import { loadFixture, saveScorecard, setFixtureStatus, callOffFixture, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor, frameDraw, drawFrames, clearFrameDraw, subscribe } from "../core/api.js";
+import { loadFixture, saveScorecard, setFixtureStatus, callOffFixture, concedeFixture, seasonFrames, setScorecardPhoto, addPlayerToTeam, sendResultEmail, fixtureBoards, save, lineupsFor, frameDraw, drawFrames, clearFrameDraw, subscribe } from "../core/api.js";
 import { drawSetup, playDraw, drawIcon } from "../core/frame-draw.js";
 import { RULES, FOUR_PLAYER_NIGHTS, fourPlayerNights } from "../core/rules.js";
 import { extCounts, draftCounts, DRAFT_PER_SEASON } from "../core/rules.js";
@@ -33,6 +34,19 @@ export default async function scorecard(view, { params, user }) {
   const home = ctx.team.get(fx.home_team_id), away = ctx.team.get(fx.away_team_id);
   const league = ctx.league.get(fx.league_id);
   setTitle(`Scorecard: ${home?.name} vs ${away?.name}`);
+  // Round 139: a conceded match has no scorecard. An officer can take it back.
+  if (fx.conceded) {
+    mount(view, html`<div class="wrap"><h1>${home?.name} v ${away?.name}</h1>
+      <div class="notice">${ctx.team.get(fx.conceded.by)?.name} conceded this match, so there is no scorecard. It counts as ${fx.home_score}–${fx.away_score}.</div>
+      <div class="btn-row"><a class="btn" href="${urls.match(fx)}">View the match</a><button type="button" class="btn ghost" data-unconcede>It wasn't conceded: undo</button></div></div>`);
+    $("[data-unconcede]", view).addEventListener("click", async (e) => {
+      if (!(await confirmBox("The 5–0 and the ranking points come off, and the match goes back to how it was before.", { title: "Undo the concession?", ok: "Undo" }))) return;
+      e.target.disabled = true;
+      try { await concedeFixture(fx.id, null); toast("Undone"); navigate(location.pathname, { replace: true }); }
+      catch (err) { toast(err.message, "error"); e.target.disabled = false; }
+    });
+    return;
+  }
 
   // Ext appearances already used this season (not counting this match).
   const extUsed = extCounts(allSeasonFrames.filter((f) => f.fixture_id !== fx.id));
@@ -115,6 +129,7 @@ export default async function scorecard(view, { params, user }) {
     <p class="sc-intro">Status: <span data-status>${statusBadge(fx.status)}</span> · Each frame you save shows on the live pages straight away.</p>
     <div data-draw-setup></div>
     <div data-editor></div>
+    ${admin && !bundle.frames.length && ["scheduled", "in_progress", "postponed"].includes(fx.status) ? html`<p class="sc-intro">A team isn't playing at all? <button type="button" class="btn small ghost" data-concede>A team concedes the match</button></p>` : ""}
     <input type="file" accept="image/*" capture="environment" hidden data-photo>
   </div>`);
 
@@ -211,6 +226,7 @@ export default async function scorecard(view, { params, user }) {
       try { await clearFrameDraw(fx.id); toast("The draw has been cleared"); reload(); } catch (err) { toast(err.message, "error"); }
     }
   });
+  $("[data-concede]", view)?.addEventListener("click", async () => { if (await askConcede(ctx, fx)) navigate(urls.match(fx)); });
   // The other captain's phone: the draw plays here the moment it is made there.
   const stopWatch = canDraw ? subscribe(["frame_draws"], async () => {
     if (drawing) return;

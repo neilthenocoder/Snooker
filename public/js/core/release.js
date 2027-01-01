@@ -4,8 +4,10 @@
 //  Version history shows it against the update Netlify is serving, and remembers it for that update.
 //  It is shown in the dashboard only — never on the public pages (Security → Hide version).
 // ─────────────────────────────────────────────────────────────
-export const SITE_VERSION = "1.116.0";
+export const SITE_VERSION = "1.117.0";
 export const CHANGES = [
+  "Round 139 (Geoff's answers) — A team can concede a league match: it goes down as 5–0 and the five opponents named get 5 ranking points each. On the scorecard page, or Admin → Results for a postponed match; it can be undone",
+  "Match pages, league and cup: a Rules button that searches the league's rules and the rules of snooker, with links to both in full (the scorecards already had one)",
   "Round 138 (the rule sheet and the 2026 AGM) — A match that is called off must be played within 28 days (was 3 weeks)",
   "Calling a match off asks who is doing it: if the holders of the runabout shield do, it passes to their opponents (rule 13). The weather counts as nobody. The league can correct it under Admin → Results",
   "League tables from 2026-2027: teams level on points are split by most wins, then the results between them; still level at the end, a line under the table says a play-off is needed",

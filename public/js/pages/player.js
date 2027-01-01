@@ -53,7 +53,7 @@ export default async function player(view, { params, user }) {
     const side = (fr) => (fr.home_player_id === p.id ? "home" : "away");
     return {
       ...g, played: r?.played ?? 0, won: r?.won ?? 0, lost: r?.lost ?? 0, pts: r?.pts ?? 0, breakPts: r?.breakPts ?? 0,
-      scored: frames.reduce((n, fr) => n + (Number(fr[`${side(fr)}_points`]) || 0), 0),
+      scored: frames.reduce((n, fr) => n + (fr.legacy ? 0 : Number(fr[`${side(fr)}_points`]) || 0), 0),
       best: Math.max(0, ...playerPast.breaks.filter((b) => g.fixtures.has(b.fixture_id)).map((b) => b.value)),
       team: teamName(frames[0] && fixtureById.get(frames[0].fixture_id)?.[`${side(frames[0])}_team_id`]),
     };
@@ -251,8 +251,8 @@ export default async function player(view, { params, user }) {
       { label: "Date", cell: (x) => html`<a href="${urls.match(x.fx)}">${fmtDate(x.fx.starts_at)}</a>` },
       { label: "Match", cell: (x) => `${teamName(x.fx.home_team_id)} vs ${teamName(x.fx.away_team_id)}`, cls: "hide-sm" },
       { label: "Frame", cell: (x) => x.fr.frame_no, cls: "num hide-sm" },
-      { label: "Opponent", cell: (x) => { const o = opp(x); return o ? html`<a href="${urls.player(o)}">${o.full_name}</a>${x.fr[`${x.side}_ext`] ? html` <span class="ext-tag" title="Played as the extra player">Ext</span>` : ""}` : "–"; } },
-      { label: "Score", cell: (x) => `${x.fr[`${x.side}_points`] ?? "–"} - ${x.fr[`${x.side === "home" ? "away" : "home"}_points`] ?? "–"}`, cls: "num" },
+      { label: "Opponent", cell: (x) => { if (x.fx.conceded) return "Conceded"; const o = opp(x); return o ? html`<a href="${urls.player(o)}">${o.full_name}</a>${x.fr[`${x.side}_ext`] ? html` <span class="ext-tag" title="Played as the extra player">Ext</span>` : ""}` : "–"; } },
+      { label: "Score", cell: (x) => x.fr.legacy ? "–" : `${x.fr[`${x.side}_points`] ?? "–"} - ${x.fr[`${x.side === "home" ? "away" : "home"}_points`] ?? "–"}`, cls: "num" },
       { label: "Result", cell: (x) => { const w = frameWinner(x.fr); if (x.fx.out) return matchStatus(x.fx.status); return w ? outcomeTag(w === x.side ? "won" : "lost") : "–"; } },
     ], frameRows, { empty: "Not updated yet.", phoneLimit: 12, more: "frames" })}</div></section>
 
